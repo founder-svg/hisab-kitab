@@ -480,7 +480,7 @@ export default function PartyLedgerDetail({
                 <input
                   type="file"
                   accept="image/*,.pdf"
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => setFile(e.target.files?.[0] || null)}
                 />
               </label>

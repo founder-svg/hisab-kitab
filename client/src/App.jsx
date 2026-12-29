@@ -377,7 +377,7 @@ export default function App() {
                 type="button"
                 onClick={() => goToNav(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 py-2 text-[11px] font-semibold active:bg-slate-50 ${
+                className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[10px] font-semibold active:bg-slate-50 min-[360px]:text-[11px] ${
                   active ? 'text-brand-700' : 'text-slate-500'
                 }`}
               >

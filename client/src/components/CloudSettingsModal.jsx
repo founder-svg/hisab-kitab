@@ -134,6 +134,7 @@ export default function CloudSettingsModal({
               type="text"
               placeholder="Business Name"
               aria-label="Business Name"
+              autoComplete="off"
               value={bizForm.name}
               onChange={(e) => setBizForm({ ...bizForm, name: e.target.value })}
               className={inputClass}
@@ -142,6 +143,10 @@ export default function CloudSettingsModal({
               type="text"
               placeholder="UPI ID (for WhatsApp Pay links)"
               aria-label="UPI ID"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck="false"
               value={bizForm.upi_id}
               onChange={(e) => setBizForm({ ...bizForm, upi_id: e.target.value })}
               className={inputClass}
@@ -151,6 +156,7 @@ export default function CloudSettingsModal({
               inputMode="tel"
               placeholder="Business Phone"
               aria-label="Business Phone"
+              autoComplete="off"
               value={bizForm.phone}
               onChange={(e) => setBizForm({ ...bizForm, phone: e.target.value })}
               className={inputClass}
@@ -159,6 +165,8 @@ export default function CloudSettingsModal({
               type="text"
               placeholder="GSTIN (Optional)"
               aria-label="GSTIN"
+              autoComplete="off"
+              autoCapitalize="characters"
               value={bizForm.gstin}
               onChange={(e) => setBizForm({ ...bizForm, gstin: e.target.value })}
               className={inputClass}
@@ -220,7 +228,7 @@ export default function CloudSettingsModal({
               type="password"
               placeholder="GitHub Personal Access Token (repo scope)"
               aria-label="GitHub token"
-              autoComplete="off"
+              autoComplete="new-password"
               value={settings.githubToken}
               onChange={(e) => setSettings({ ...settings, githubToken: e.target.value })}
               className={`${inputClass} col-span-2`}
@@ -281,7 +289,7 @@ export default function CloudSettingsModal({
               type="password"
               placeholder="Supabase Anon Key"
               aria-label="Supabase Anon Key"
-              autoComplete="off"
+              autoComplete="new-password"
               value={settings.supabaseAnonKey}
               onChange={(e) => setSettings({ ...settings, supabaseAnonKey: e.target.value })}
               className={`${inputClass} text-base sm:text-xs`}

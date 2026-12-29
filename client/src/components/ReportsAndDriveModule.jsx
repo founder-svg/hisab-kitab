@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Download, ExternalLink, HardDrive, Printer, Trash2, Upload } from 'lucide-react';
-import { downloadCsv, formatDate, formatINR } from '../utils/format';
+import { downloadCsv, formatDate, formatINR, todayLocalISODate } from '../utils/format';
 import { cloudinaryDriveService } from '../services/cloudinaryDriveService';
 import { isCloudinaryConfigured } from '../config/cloudConfig';
 
@@ -26,7 +26,7 @@ export default function ReportsAndDriveModule({ summary, businessId, t, onNotify
       p.balance > 0 ? "You'll Get" : p.balance < 0 ? "You'll Give" : 'Settled',
     ]);
     downloadCsv(
-      `hisab-kitab-parties-${new Date().toISOString().slice(0, 10)}.csv`,
+      `hisab-kitab-parties-${todayLocalISODate()}.csv`,
       headers,
       rows
     );
@@ -198,7 +198,7 @@ export default function ReportsAndDriveModule({ summary, businessId, t, onNotify
             <span>{uploading ? 'Uploading...' : t('uploadFile')}</span>
             <input
               type="file"
-              className="hidden"
+              className="sr-only"
               onChange={handleUploadDrive}
               disabled={uploading}
             />

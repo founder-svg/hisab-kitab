@@ -65,8 +65,8 @@
     background-color: #ffffff;
   }
 
-  /* Prevent iOS Safari from zooming the page when a form field is focused. */
-  @media (max-width: 639px) {
+  /* Prevent iOS Safari (iPhone + iPad) from zooming when a form field is focused. */
+  @media (max-width: 1023px) {
     input,
     select,
     textarea {

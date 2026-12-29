@@ -1,7 +1,7 @@
 import { getSupabaseClient } from '../config/cloudConfig';
 import { cloudinaryDriveService } from './cloudinaryDriveService';
 import { storage } from '../utils/storage';
-import { dateSortValue } from '../utils/format';
+import { dateSortValue, todayLocalISODate } from '../utils/format';
 
 const STORAGE_KEYS = {
   businesses: 'hk_businesses',
@@ -331,7 +331,7 @@ export const ledgerService = {
       paid_amount: paid,
       status,
       items: Array.isArray(billInput.items) ? billInput.items : [],
-      bill_date: billInput.bill_date || new Date().toISOString().slice(0, 10),
+      bill_date: billInput.bill_date || todayLocalISODate(),
       notes: billInput.notes || '',
       created_at: new Date().toISOString(),
     };
