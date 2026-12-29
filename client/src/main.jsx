@@ -5,7 +5,13 @@ import './index.css';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    const register = () => {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+        // PWA offline caching is a progressive enhancement — ignore failures
+        // (e.g. Safari private browsing or blocked storage).
+      });
+    };
+    register();
   });
 }
 

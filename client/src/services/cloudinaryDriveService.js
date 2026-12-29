@@ -1,17 +1,33 @@
 import { getCloudSettings, getSupabaseClient, isCloudinaryConfigured } from '../config/cloudConfig';
+import { storage } from '../utils/storage';
 
 const DRIVE_FILES_KEY = 'hisab_kitab_drive_files';
 
 function readDriveFiles() {
   try {
-    return JSON.parse(localStorage.getItem(DRIVE_FILES_KEY) || '[]');
+    return JSON.parse(storage.getItem(DRIVE_FILES_KEY) || '[]');
   } catch {
     return [];
   }
 }
 
 function saveDriveFiles(files) {
-  localStorage.setItem(DRIVE_FILES_KEY, JSON.stringify(files));
+  try {
+    storage.setItem(DRIVE_FILES_KEY, JSON.stringify(files));
+  } catch {
+    // Ignore quota errors so uploads still succeed in memory.
+  }
+}
+
+function makeId() {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // randomUUID requires a secure context
+  }
+  return `drv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function fileToDataUrl(file) {
@@ -87,7 +103,7 @@ export const cloudinaryDriveService = {
     }
 
     const record = {
-      id: crypto.randomUUID ? crypto.randomUUID() : `drv-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: makeId(),
       business_id: businessId,
       file_name: file.name,
       title: title || file.name,

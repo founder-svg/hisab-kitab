@@ -13,8 +13,16 @@ import {
   ExternalLink,
   Calendar,
 } from 'lucide-react';
-import { buildWhatsAppReminderUrl, formatDateTime, formatINR } from '../utils/format';
+import {
+  buildWhatsAppReminderUrl,
+  dateSortValue,
+  formatDateTime,
+  formatINR,
+  parseLocalDateTime,
+  toLocalDateTimeInput,
+} from '../utils/format';
 import { cloudinaryDriveService } from '../services/cloudinaryDriveService';
+import BottomSheet from './BottomSheet';
 
 export default function PartyLedgerDetail({
   party,
@@ -32,13 +40,13 @@ export default function PartyLedgerDetail({
   const [notes, setNotes] = useState('');
   const [billNumber, setBillNumber] = useState('');
   const [paymentMode, setPaymentMode] = useState('Cash');
-  const [txDate, setTxDate] = useState(() => new Date().toISOString().slice(0, 16));
+  const [txDate, setTxDate] = useState(() => toLocalDateTimeInput());
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
 
   // Calculate running balance chronologically (oldest -> newest), then display newest first
   const { netBalance, rows } = useMemo(() => {
-    const asc = [...transactions].sort((a, b) => new Date(a.tx_date) - new Date(b.tx_date));
+    const asc = [...transactions].sort((a, b) => dateSortValue(a.tx_date) - dateSortValue(b.tx_date));
     let running =
       party.opening_balance > 0
         ? party.opening_type === 'got'
@@ -63,14 +71,14 @@ export default function PartyLedgerDetail({
     setNotes('');
     setBillNumber('');
     setPaymentMode('Cash');
-    setTxDate(new Date().toISOString().slice(0, 16));
+    setTxDate(toLocalDateTimeInput());
     setFile(null);
   };
 
   const handleSaveEntry = async (e) => {
     e.preventDefault();
     const num = Number(amount);
-    if (!num || num <= 0) return;
+    if (!num || num <= 0 || uploading) return;
 
     setUploading(true);
     let attachmentUrl = '';
@@ -97,7 +105,7 @@ export default function PartyLedgerDetail({
       tx_type: entryModal,
       amount: num,
       payment_mode: paymentMode,
-      tx_date: new Date(txDate).toISOString(),
+      tx_date: parseLocalDateTime(txDate).toISOString(),
       notes,
       bill_number: billNumber,
       attachment_url: attachmentUrl,
@@ -116,78 +124,83 @@ export default function PartyLedgerDetail({
   const isGive = netBalance < 0;
 
   return (
-    <div className="flex flex-col space-y-4 pb-24 sm:pb-6">
+    <div className="flex flex-col space-y-3.5 sm:space-y-4">
       {/* Header */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onBack}
-              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
-              aria-label="Back to parties"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-slate-900">{party.name}</h2>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase text-slate-600">
-                  {party.party_type}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500">
-                {party.phone || 'No phone'} {party.address ? `• ${party.address}` : ''}
-              </p>
+      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+        <div className="flex items-start gap-2.5 sm:items-center">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 active:bg-slate-50 sm:hover:bg-slate-50"
+            aria-label="Back to parties"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h2 className="truncate text-base font-bold text-slate-900 sm:text-lg">{party.name}</h2>
+              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
+                {party.party_type}
+              </span>
             </div>
+            <p className="truncate text-xs text-slate-500">
+              {party.phone || 'No phone'}
+              {party.address ? ` • ${party.address}` : ''}
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm(`Archive "${party.name}"?`)) {
+                onDeleteParty(party.id);
+                onBack();
+              }
+            }}
+            className="no-print flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-200 text-rose-600 active:bg-rose-50 sm:hover:bg-rose-50"
+            title="Archive party"
+            aria-label="Archive party"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
 
-          <div className="flex items-center gap-2 no-print">
-            {party.phone && (
-              <a
-                href={`tel:${party.phone}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <Phone className="h-3.5 w-3.5" />
-                {t('call')}
-              </a>
-            )}
+        {/* Action buttons: touch-friendly grid on mobile, inline row on desktop */}
+        <div
+          className={`no-print mt-3 grid gap-2 sm:flex sm:flex-wrap ${
+            party.phone ? 'grid-cols-3' : 'grid-cols-2'
+          }`}
+        >
+          {party.phone && (
             <a
-              href={buildWhatsAppReminderUrl({ party, balance: netBalance, business })}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100"
+              href={`tel:${party.phone}`}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-700 active:bg-slate-50 sm:px-3 sm:hover:bg-slate-50"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
-              {t('remind')}
+              <Phone className="h-4 w-4 shrink-0" />
+              <span className="truncate">{t('call')}</span>
             </a>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              {t('print')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm(`Archive "${party.name}"?`)) {
-                  onDeleteParty(party.id);
-                  onBack();
-                }
-              }}
-              className="rounded-xl border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
-              title="Archive party"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </div>
+          )}
+          <a
+            href={buildWhatsAppReminderUrl({ party, balance: netBalance, business })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-50 px-2 py-2 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 active:bg-emerald-100 sm:px-3"
+          >
+            <MessageCircle className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t('remind')}</span>
+          </a>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-700 active:bg-slate-50 sm:px-3 sm:hover:bg-slate-50"
+          >
+            <Printer className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t('print')}</span>
+          </button>
         </div>
 
         {/* Net Balance Banner */}
         <div
-          className={`mt-4 flex items-center justify-between rounded-xl p-3.5 ${
+          className={`mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl px-3.5 py-3 ${
             isGet
               ? 'bg-emerald-50 text-emerald-900'
               : isGive
@@ -195,19 +208,21 @@ export default function PartyLedgerDetail({
               : 'bg-slate-100 text-slate-700'
           }`}
         >
-          <span className="text-sm font-semibold">
+          <span className="text-xs font-semibold sm:text-sm">
             {isGet ? t('youWillGet') : isGive ? t('youWillGive') : t('settled')}
           </span>
-          <span className="text-xl font-extrabold">{formatINR(netBalance)}</span>
+          <span className="text-lg font-extrabold tabular-nums sm:text-xl">
+            {formatINR(netBalance)}
+          </span>
         </div>
       </div>
 
       {/* Desktop Action Buttons */}
-      <div className="hidden grid-cols-2 gap-3 sm:grid no-print">
+      <div className="no-print hidden grid-cols-2 gap-3 sm:grid">
         <button
           type="button"
           onClick={() => openModal('gave')}
-          className="flex items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-rose-700"
+          className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-rose-700"
         >
           <ArrowUpRight className="h-5 w-5" />
           {t('youGaveBtn')}
@@ -215,42 +230,49 @@ export default function PartyLedgerDetail({
         <button
           type="button"
           onClick={() => openModal('got')}
-          className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700"
+          className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700"
         >
           <ArrowDownLeft className="h-5 w-5" />
           {t('youGotBtn')}
         </button>
       </div>
 
-      {/* Ledger Entries Table / Cards */}
+      {/* Ledger Entries */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="grid grid-cols-12 border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          <div className="col-span-6">{t('entries')}</div>
-          <div className="col-span-3 text-right text-rose-600">{t('youGaveCol')}</div>
-          <div className="col-span-3 text-right text-emerald-600">{t('youGotCol')}</div>
+        <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-3.5 py-2.5 sm:px-4">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            {t('entries')}
+          </span>
+          <span className="text-[11px] font-semibold text-slate-400">
+            {rows.length} {rows.length === 1 ? 'entry' : 'entries'}
+          </span>
         </div>
 
         {rows.length === 0 && !party.opening_balance ? (
           <div className="px-4 py-12 text-center text-sm text-slate-500">
-            No transactions yet. Tap <strong>YOU GAVE ₹</strong> or <strong>YOU GOT ₹</strong> below.
+            No transactions yet. Tap <strong>YOU GAVE ₹</strong> or <strong>YOU GOT ₹</strong>{' '}
+            below.
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">
             {rows.map((tx) => (
-              <li key={tx.id} className="grid grid-cols-12 items-center gap-2 px-4 py-3 hover:bg-slate-50/70">
-                <div className="col-span-6 min-w-0">
-                  <p className="text-xs font-semibold text-slate-800">
+              <li
+                key={tx.id}
+                className="flex items-start justify-between gap-2.5 px-3.5 py-3 sm:gap-3 sm:px-4"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-800 sm:text-sm">
                     {formatDateTime(tx.tx_date)}
                   </p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 sm:text-xs">
                     <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                       {tx.payment_mode}
                     </span>
                     {tx.bill_number && <span>#{tx.bill_number}</span>}
-                    {tx.notes && <span className="truncate">{tx.notes}</span>}
+                    {tx.notes && <span className="break-words">{tx.notes}</span>}
                   </div>
-                  <div className="mt-1 flex items-center gap-3">
-                    <span className="text-[11px] font-medium text-slate-400">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-medium text-slate-400">
+                    <span className="tabular-nums">
                       Bal: {formatINR(tx.runningBalance)}{' '}
                       {tx.runningBalance >= 0 ? 'Get' : 'Give'}
                     </span>
@@ -258,8 +280,8 @@ export default function PartyLedgerDetail({
                       <a
                         href={tx.attachment_url}
                         target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 hover:underline"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 py-0.5 font-semibold text-brand-600"
                       >
                         <Paperclip className="h-3 w-3" />
                         Bill
@@ -273,40 +295,46 @@ export default function PartyLedgerDetail({
                           onDeleteTransaction(tx.id);
                         }
                       }}
-                      className="text-[11px] text-slate-400 hover:text-rose-600 no-print"
+                      className="no-print inline-flex items-center gap-1 py-0.5 text-slate-400 active:text-rose-600"
                     >
+                      <Trash2 className="h-3 w-3" />
                       Delete
                     </button>
                   </div>
                 </div>
 
-                <div className="col-span-3 text-right">
-                  {tx.tx_type === 'gave' && (
-                    <span className="inline-block rounded-lg bg-rose-50 px-2.5 py-1 text-sm font-bold text-rose-600">
-                      {formatINR(tx.amount)}
-                    </span>
-                  )}
-                </div>
-
-                <div className="col-span-3 text-right">
-                  {tx.tx_type === 'got' && (
-                    <span className="inline-block rounded-lg bg-emerald-50 px-2.5 py-1 text-sm font-bold text-emerald-600">
-                      {formatINR(tx.amount)}
-                    </span>
-                  )}
+                <div className="shrink-0 text-right">
+                  <span
+                    className={`inline-block whitespace-nowrap rounded-lg px-2 py-1 text-sm font-bold tabular-nums sm:px-2.5 ${
+                      tx.tx_type === 'gave'
+                        ? 'bg-rose-50 text-rose-600'
+                        : 'bg-emerald-50 text-emerald-600'
+                    }`}
+                  >
+                    {formatINR(tx.amount)}
+                  </span>
+                  <p className="mt-0.5 text-[10px] font-medium text-slate-400">
+                    {tx.tx_type === 'gave' ? t('youGaveCol') : t('youGotCol')}
+                  </p>
                 </div>
               </li>
             ))}
 
             {party.opening_balance > 0 && (
-              <li className="grid grid-cols-12 items-center bg-slate-50/60 px-4 py-3 text-xs text-slate-600">
-                <div className="col-span-6 font-medium">Opening Balance</div>
-                <div className="col-span-3 text-right font-bold text-rose-600">
-                  {party.opening_type === 'gave' ? formatINR(party.opening_balance) : ''}
+              <li className="flex items-center justify-between gap-3 bg-slate-50/60 px-3.5 py-3 text-xs text-slate-600 sm:px-4">
+                <div>
+                  <p className="font-medium text-slate-700">Opening Balance</p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    {party.opening_type === 'gave' ? t('youWillGet') : t('youWillGive')}
+                  </p>
                 </div>
-                <div className="col-span-3 text-right font-bold text-emerald-600">
-                  {party.opening_type === 'got' ? formatINR(party.opening_balance) : ''}
-                </div>
+                <span
+                  className={`shrink-0 font-bold tabular-nums ${
+                    party.opening_type === 'gave' ? 'text-rose-600' : 'text-emerald-600'
+                  }`}
+                >
+                  {formatINR(party.opening_balance)}
+                </span>
               </li>
             )}
           </ul>
@@ -314,146 +342,163 @@ export default function PartyLedgerDetail({
       </div>
 
       {/* Fixed Mobile Bottom Action Bar */}
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-slate-200 bg-white/95 p-3 backdrop-blur sm:hidden no-print">
+      <div className="pb-safe no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-3 pt-3 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur sm:hidden">
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => openModal('gave')}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
+            className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-2 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
           >
-            <ArrowUpRight className="h-4 w-4" />
-            {t('youGaveBtn')}
+            <ArrowUpRight className="h-5 w-5 shrink-0" />
+            <span className="truncate">{t('youGaveBtn')}</span>
           </button>
           <button
             type="button"
             onClick={() => openModal('got')}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
+            className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-2 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
           >
-            <ArrowDownLeft className="h-4 w-4" />
-            {t('youGotBtn')}
+            <ArrowDownLeft className="h-5 w-5 shrink-0" />
+            <span className="truncate">{t('youGotBtn')}</span>
           </button>
         </div>
       </div>
 
       {/* Add Transaction Modal */}
       {entryModal && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
-          <div className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3
-                className={`text-base font-bold ${
-                  entryModal === 'gave' ? 'text-rose-600' : 'text-emerald-600'
-                }`}
-              >
-                {entryModal === 'gave'
-                  ? `You Gave ₹ to ${party.name}`
-                  : `You Got ₹ from ${party.name}`}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEntryModal(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
+        <BottomSheet onClose={() => setEntryModal(null)} className="sm:max-w-md">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <h3
+              className={`min-w-0 truncate text-base font-bold ${
+                entryModal === 'gave' ? 'text-rose-600' : 'text-emerald-600'
+              }`}
+            >
+              {entryModal === 'gave'
+                ? `You Gave ₹ to ${party.name}`
+                : `You Got ₹ from ${party.name}`}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setEntryModal(null)}
+              aria-label="Close"
+              className="-mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 active:bg-slate-100"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveEntry} className="mt-4 space-y-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600" htmlFor="tx-amount">
+                Amount (₹) *
+              </label>
+              <input
+                id="tx-amount"
+                type="number"
+                required
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                enterKeyHint="done"
+                autoFocus
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="0.00"
+                className="mt-1 min-h-[56px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-2xl font-bold tabular-nums outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              />
             </div>
 
-            <form onSubmit={handleSaveEntry} className="mt-4 space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600">Amount (₹) *</label>
-                <input
-                  type="number"
-                  required
-                  autoFocus
-                  min="0.01"
-                  step="0.01"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0.00"
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-3 text-xl font-bold outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-                />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-slate-600" htmlFor="tx-mode">
+                  Payment Mode
+                </label>
+                <select
+                  id="tx-mode"
+                  value={paymentMode}
+                  onChange={(e) => setPaymentMode(e.target.value)}
+                  className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500 sm:text-sm"
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                  <option value="Cheque">Cheque</option>
+                  <option value="Card">Card</option>
+                </select>
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600">Payment Mode</label>
-                  <select
-                    value={paymentMode}
-                    onChange={(e) => setPaymentMode(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500"
-                  >
-                    <option value="Cash">Cash</option>
-                    <option value="UPI">UPI</option>
-                    <option value="Bank Transfer">Bank Transfer</option>
-                    <option value="Cheque">Cheque</option>
-                    <option value="Card">Card</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600">Bill / Ref No.</label>
-                  <input
-                    type="text"
-                    value={billNumber}
-                    onChange={(e) => setBillNumber(e.target.value)}
-                    placeholder="Optional"
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-brand-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="flex items-center gap-1 text-xs font-semibold text-slate-600">
-                  <Calendar className="h-3.5 w-3.5" /> Date & Time
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-slate-600" htmlFor="tx-bill">
+                  Bill / Ref No.
                 </label>
                 <input
-                  type="datetime-local"
-                  value={txDate}
-                  onChange={(e) => setTxDate(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-brand-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600">Notes / Details</label>
-                <input
+                  id="tx-bill"
                   type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Enter item details or remark"
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500"
+                  value={billNumber}
+                  onChange={(e) => setBillNumber(e.target.value)}
+                  placeholder="Optional"
+                  className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
                 />
               </div>
+            </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600">
-                  Attach Bill / Receipt (Cloudinary Drive)
-                </label>
-                <label className="mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100">
-                  <Upload className="h-4 w-4 text-brand-600" />
-                  <span>{file ? file.name : 'Choose Photo or PDF'}</span>
-                  <input
-                    type="file"
-                    accept="image/*,.pdf"
-                    className="hidden"
-                    onChange={(e) => setFile(e.target.files?.[0] || null)}
-                  />
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                disabled={uploading}
-                className={`w-full rounded-xl py-3 text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${
-                  entryModal === 'gave'
-                    ? 'bg-rose-600 hover:bg-rose-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
-                }`}
+            <div>
+              <label
+                className="flex items-center gap-1 text-xs font-semibold text-slate-600"
+                htmlFor="tx-date"
               >
-                {uploading ? 'Uploading & Saving...' : 'Save Entry'}
-              </button>
-            </form>
-          </div>
-        </div>
+                <Calendar className="h-3.5 w-3.5" /> Date &amp; Time
+              </label>
+              <input
+                id="tx-date"
+                type="datetime-local"
+                value={txDate}
+                onChange={(e) => setTxDate(e.target.value)}
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3 py-2 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600" htmlFor="tx-notes">
+                Notes / Details
+              </label>
+              <input
+                id="tx-notes"
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Enter item details or remark"
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600">
+                Attach Bill / Receipt (Cloudinary Drive)
+              </label>
+              <label className="mt-1 flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 active:bg-slate-100">
+                <Upload className="h-4 w-4 shrink-0 text-brand-600" />
+                <span className="truncate">{file ? file.name : 'Choose Photo or PDF'}</span>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  className="hidden"
+                  onChange={(e) => setFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={uploading}
+              className={`min-h-[52px] w-full rounded-xl py-3 text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${
+                entryModal === 'gave'
+                  ? 'bg-rose-600 active:bg-rose-700 sm:hover:bg-rose-700'
+                  : 'bg-emerald-600 active:bg-emerald-700 sm:hover:bg-emerald-700'
+              }`}
+            >
+              {uploading ? 'Uploading & Saving...' : 'Save Entry'}
+            </button>
+          </form>
+        </BottomSheet>
       )}
     </div>
   );

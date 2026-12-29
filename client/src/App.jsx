@@ -19,6 +19,7 @@ import CashbookModule from './components/CashbookModule';
 import BillsModule from './components/BillsModule';
 import ReportsAndDriveModule from './components/ReportsAndDriveModule';
 import CloudSettingsModal from './components/CloudSettingsModal';
+import BottomSheet from './components/BottomSheet';
 
 import { createTranslator, getSavedLanguage, saveLanguage } from './utils/i18n';
 
@@ -34,10 +35,14 @@ export default function App() {
   const [partyTab, setPartyTab] = useState('customer'); // 'customer' | 'supplier'
   const [selectedPartyId, setSelectedPartyId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showNewKhata, setShowNewKhata] = useState(false);
+  const [newKhataName, setNewKhataName] = useState('');
   const [lang, setLang] = useState(() => getSavedLanguage());
   const [version, setVersion] = useState(0);
   const [toast, setToast] = useState(null);
-  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const [installPrompt, setInstallPrompt] = useState(null);
 
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
@@ -50,7 +55,7 @@ export default function App() {
 
   const notify = useCallback((message, type = 'info') => {
     setToast({ message, type });
-    setTimeout(() => setToast(null), 3200);
+    window.setTimeout(() => setToast(null), 3200);
   }, []);
 
   useEffect(() => {
@@ -85,8 +90,10 @@ export default function App() {
   const cashbookEntries = ledgerService.getCashbook(activeBusiness.id);
   const bills = ledgerService.getBills(activeBusiness.id);
 
-  // Unused version read to ensure lint-clean dependency
+  // Unused version read to ensure recomputation triggers on every refresh
   void version;
+
+  const inPartyDetail = activeNav === 'parties' && Boolean(selectedParty);
 
   const handleInstallApp = async () => {
     if (!installPrompt) return;
@@ -97,13 +104,8 @@ export default function App() {
 
   const handleSwitchBusiness = (id) => {
     if (id === '__new__') {
-      const name = window.prompt('Enter new Business / Khata name:');
-      if (name && name.trim()) {
-        ledgerService.saveBusiness({ name: name.trim() });
-        setSelectedPartyId(null);
-        refresh();
-        notify(`Created "${name.trim()}"`, 'success');
-      }
+      setNewKhataName('');
+      setShowNewKhata(true);
       return;
     }
     ledgerService.setActiveBusiness(id);
@@ -111,16 +113,35 @@ export default function App() {
     refresh();
   };
 
+  const handleCreateKhata = (e) => {
+    e.preventDefault();
+    const name = newKhataName.trim();
+    if (!name) return;
+    ledgerService.saveBusiness({ name });
+    setShowNewKhata(false);
+    setNewKhataName('');
+    setSelectedPartyId(null);
+    refresh();
+    notify(`Created "${name}"`, 'success');
+  };
+
+  const goToNav = (id) => {
+    setActiveNav(id);
+    setSelectedPartyId(null);
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 sm:flex">
+    <div className="app-shell bg-slate-50 text-slate-900 sm:flex">
       {/* Desktop Sidebar (Windows / MacBook) */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white sm:flex no-print">
+      <aside className="no-print hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white sm:flex">
         <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-700 text-lg font-extrabold text-white shadow-sm">
             ₹
           </div>
           <div>
-            <h1 className="text-base font-extrabold tracking-tight text-slate-900">{t('appName')}</h1>
+            <h1 className="text-base font-extrabold tracking-tight text-slate-900">
+              {t('appName')}
+            </h1>
             <p className="text-[11px] font-medium text-slate-400">{t('appSubtitle')}</p>
           </div>
         </div>
@@ -152,10 +173,7 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => {
-                  setActiveNav(item.id);
-                  setSelectedPartyId(null);
-                }}
+                onClick={() => goToNav(item.id)}
                 className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
                   active
                     ? 'bg-brand-50 text-brand-700'
@@ -195,63 +213,69 @@ export default function App() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar (Mobile + Desktop status) */}
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur no-print">
-          <div className="flex items-center gap-2.5 sm:hidden">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-700 text-sm font-extrabold text-white">
-              ₹
+        <header className="safe-top no-print sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+          <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:hidden">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-base font-extrabold text-white">
+                ₹
+              </div>
+              <select
+                aria-label={t('activeKhata')}
+                value={activeBusiness.id}
+                onChange={(e) => handleSwitchBusiness(e.target.value)}
+                className="h-10 min-w-0 flex-1 truncate rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-sm font-bold text-slate-800 outline-none focus:border-brand-500"
+              >
+                {businesses.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+                <option value="__new__">{t('addNewKhata')}</option>
+              </select>
             </div>
-            <select
-              value={activeBusiness.id}
-              onChange={(e) => handleSwitchBusiness(e.target.value)}
-              className="max-w-[170px] truncate rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none"
-            >
-              {businesses.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-              <option value="__new__">+ New Khata</option>
-            </select>
-          </div>
 
-          <div className="hidden items-center gap-2 sm:flex">
-            <BookOpen className="h-4 w-4 text-brand-600" />
-            <span className="text-sm font-bold text-slate-800">{activeBusiness.name}</span>
-          </div>
+            <div className="hidden min-w-0 items-center gap-2 sm:flex">
+              <BookOpen className="h-4 w-4 shrink-0 text-brand-600" />
+              <span className="truncate text-sm font-bold text-slate-800">
+                {activeBusiness.name}
+              </span>
+            </div>
 
-          <div className="flex items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                isOnline ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
-              }`}
-            >
-              {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-              {isOnline ? t('online') : t('offline')}
-            </span>
-            {installPrompt && (
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold sm:px-2.5 ${
+                  isOnline ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                }`}
+              >
+                {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+                <span>{isOnline ? t('online') : t('offline')}</span>
+              </span>
+              {installPrompt && (
+                <button
+                  type="button"
+                  onClick={handleInstallApp}
+                  aria-label={t('installApp')}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white active:scale-95 sm:hidden"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleInstallApp}
-                className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-2.5 py-1.5 text-xs font-bold text-white sm:hidden"
+                onClick={() => setShowSettings(true)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 active:scale-95 sm:hidden"
+                aria-label={t('cloudSettings')}
               >
-                <Plus className="h-3.5 w-3.5" /> Install
+                <Settings className="h-4 w-4" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowSettings(true)}
-              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 sm:hidden"
-              aria-label="Cloud settings"
-            >
-              <Settings className="h-4 w-4" />
-            </button>
+            </div>
           </div>
         </header>
 
         {/* Page Body */}
-        <main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-24 sm:p-6 sm:pb-8">
+        <main className="main-mobile-pad mx-auto w-full max-w-5xl flex-1 px-3 pt-3 sm:px-6 sm:pt-6">
           {activeNav === 'parties' && !selectedParty && (
             <PartiesModule
               summary={summary}
@@ -337,29 +361,39 @@ export default function App() {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation (Android / iOS) */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-slate-200 bg-white/95 backdrop-blur sm:hidden no-print">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = activeNav === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setActiveNav(item.id);
-                setSelectedPartyId(null);
-              }}
-              className={`flex flex-col items-center justify-center py-2 text-[11px] font-semibold ${
-                active ? 'text-brand-700' : 'text-slate-500'
-              }`}
-            >
-              <Icon className="mb-0.5 h-5 w-5" />
-              <span>{t(item.labelKey)}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Mobile Bottom Navigation (Android / iOS) — hidden inside party detail
+          where the Give/Take action bar takes over. */}
+      {!inPartyDetail && (
+        <nav
+          aria-label="Main navigation"
+          className="pb-safe no-print fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-slate-200 bg-white/95 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur sm:hidden"
+        >
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeNav === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => goToNav(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 py-2 text-[11px] font-semibold active:bg-slate-50 ${
+                  active ? 'text-brand-700' : 'text-slate-500'
+                }`}
+              >
+                <span
+                  className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
+                    active ? 'bg-brand-50' : ''
+                  }`}
+                >
+                  <Icon className="h-[18px] w-[18px]" />
+                </span>
+                <span className="max-w-full truncate leading-tight">{t(item.labelKey)}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Settings Modal */}
       {showSettings && (
@@ -378,9 +412,53 @@ export default function App() {
         />
       )}
 
+      {/* New Khata Modal (replaces window.prompt which is unreliable on mobile) */}
+      {showNewKhata && (
+        <BottomSheet onClose={() => setShowNewKhata(false)} className="sm:max-w-md">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 className="text-base font-bold text-slate-900">{t('addNewKhata')}</h3>
+          </div>
+          <form onSubmit={handleCreateKhata} className="mt-4 space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600" htmlFor="new-khata-name">
+                Business / Khata Name *
+              </label>
+              <input
+                id="new-khata-name"
+                type="text"
+                required
+                value={newKhataName}
+                onChange={(e) => setNewKhataName(e.target.value)}
+                placeholder="e.g. Sharma General Store"
+                className="mt-1.5 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowNewKhata(false)}
+                className="min-h-[48px] flex-1 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 active:bg-slate-50"
+              >
+                {t('cancel')}
+              </button>
+              <button
+                type="submit"
+                className="min-h-[48px] flex-1 rounded-xl bg-brand-600 text-sm font-bold text-white active:bg-brand-700"
+              >
+                Create Khata
+              </button>
+            </div>
+          </form>
+        </BottomSheet>
+      )}
+
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg sm:bottom-6">
+        <div
+          role="status"
+          aria-live="polite"
+          className="toast-above-nav pointer-events-none fixed left-1/2 z-[60] max-w-[90vw] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2.5 text-center text-xs font-semibold text-white shadow-lg"
+        >
           {toast.message}
         </div>
       )}

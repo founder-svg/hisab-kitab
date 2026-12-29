@@ -1,5 +1,7 @@
 import { getSupabaseClient } from '../config/cloudConfig';
 import { cloudinaryDriveService } from './cloudinaryDriveService';
+import { storage } from '../utils/storage';
+import { dateSortValue } from '../utils/format';
 
 const STORAGE_KEYS = {
   businesses: 'hk_businesses',
@@ -11,15 +13,19 @@ const STORAGE_KEYS = {
 };
 
 function uid(prefix = 'id') {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID();
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // randomUUID requires a secure context (Safari / older browsers)
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function readList(key, fallback = []) {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = storage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
@@ -27,7 +33,7 @@ function readList(key, fallback = []) {
 }
 
 function writeList(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
+  storage.setItem(key, JSON.stringify(value));
 }
 
 function ensureDefaultBusiness() {
@@ -47,7 +53,7 @@ function ensureDefaultBusiness() {
     };
     businesses = [def];
     writeList(STORAGE_KEYS.businesses, businesses);
-    localStorage.setItem(STORAGE_KEYS.activeBusinessId, def.id);
+    storage.setItem(STORAGE_KEYS.activeBusinessId, def.id);
   }
   return businesses;
 }
@@ -60,9 +66,9 @@ export const ledgerService = {
 
   getActiveBusinessId() {
     const businesses = ensureDefaultBusiness();
-    const saved = localStorage.getItem(STORAGE_KEYS.activeBusinessId);
+    const saved = storage.getItem(STORAGE_KEYS.activeBusinessId);
     if (saved && businesses.some((b) => b.id === saved)) return saved;
-    localStorage.setItem(STORAGE_KEYS.activeBusinessId, businesses[0].id);
+    storage.setItem(STORAGE_KEYS.activeBusinessId, businesses[0].id);
     return businesses[0].id;
   },
 
@@ -73,7 +79,7 @@ export const ledgerService = {
   },
 
   setActiveBusiness(id) {
-    localStorage.setItem(STORAGE_KEYS.activeBusinessId, id);
+    storage.setItem(STORAGE_KEYS.activeBusinessId, id);
   },
 
   saveBusiness(businessData) {
@@ -95,7 +101,7 @@ export const ledgerService = {
     };
     businesses.push(created);
     writeList(STORAGE_KEYS.businesses, businesses);
-    localStorage.setItem(STORAGE_KEYS.activeBusinessId, created.id);
+    storage.setItem(STORAGE_KEYS.activeBusinessId, created.id);
     return created;
   },
 
@@ -165,7 +171,7 @@ export const ledgerService = {
           t.business_id === businessId &&
           (!partyId || t.party_id === partyId)
       )
-      .sort((a, b) => new Date(b.tx_date) - new Date(a.tx_date));
+      .sort((a, b) => dateSortValue(b.tx_date) - dateSortValue(a.tx_date));
   },
 
   addTransaction(txInput) {
@@ -255,7 +261,7 @@ export const ledgerService = {
       };
     });
 
-    enrichedParties.sort((a, b) => new Date(b.lastTxDate) - new Date(a.lastTxDate));
+    enrichedParties.sort((a, b) => dateSortValue(b.lastTxDate) - dateSortValue(a.lastTxDate));
 
     return {
       youWillGet,
@@ -269,7 +275,7 @@ export const ledgerService = {
   getCashbook(businessId = this.getActiveBusinessId()) {
     return readList(STORAGE_KEYS.cashbook, [])
       .filter((c) => c.business_id === businessId)
-      .sort((a, b) => new Date(b.entry_date) - new Date(a.entry_date));
+      .sort((a, b) => dateSortValue(b.entry_date) - dateSortValue(a.entry_date));
   },
 
   addCashbookEntry(entry) {
@@ -300,7 +306,10 @@ export const ledgerService = {
   getBills(businessId = this.getActiveBusinessId()) {
     return readList(STORAGE_KEYS.bills, [])
       .filter((b) => b.business_id === businessId)
-      .sort((a, b) => new Date(b.bill_date || b.created_at) - new Date(a.bill_date || a.created_at));
+      .sort(
+        (a, b) =>
+          dateSortValue(b.bill_date || b.created_at) - dateSortValue(a.bill_date || a.created_at)
+      );
   },
 
   addBill(billInput) {
@@ -382,7 +391,7 @@ export const ledgerService = {
     if (!payload || typeof payload !== 'object') return false;
     if (Array.isArray(payload.businesses) && payload.businesses.length > 0) {
       writeList(STORAGE_KEYS.businesses, payload.businesses);
-      localStorage.setItem(STORAGE_KEYS.activeBusinessId, payload.businesses[0].id);
+      storage.setItem(STORAGE_KEYS.activeBusinessId, payload.businesses[0].id);
     }
     if (Array.isArray(payload.parties)) writeList(STORAGE_KEYS.parties, payload.parties);
     if (Array.isArray(payload.transactions)) writeList(STORAGE_KEYS.transactions, payload.transactions);

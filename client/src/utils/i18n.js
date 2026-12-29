@@ -1,3 +1,5 @@
+import { storage } from './storage';
+
 const LANG_KEY = 'hk_language';
 
 export const LANGUAGES = [
@@ -8,7 +10,7 @@ export const LANGUAGES = [
 
 export function getSavedLanguage() {
   try {
-    const saved = localStorage.getItem(LANG_KEY);
+    const saved = storage.getItem(LANG_KEY);
     if (saved && ['en', 'hi', 'gu'].includes(saved)) return saved;
   } catch {
     // ignore
@@ -18,7 +20,7 @@ export function getSavedLanguage() {
 
 export function saveLanguage(code) {
   const valid = ['en', 'hi', 'gu'].includes(code) ? code : 'en';
-  localStorage.setItem(LANG_KEY, valid);
+  storage.setItem(LANG_KEY, valid);
   return valid;
 }
 
