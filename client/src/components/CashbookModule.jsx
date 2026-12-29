@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Trash2, Wallet, X } from 'lucide-react';
 import { formatDateTime, formatINR } from '../utils/format';
 
-export default function CashbookModule({ entries, onAddEntry, onDeleteEntry }) {
+export default function CashbookModule({ entries, t, onAddEntry, onDeleteEntry }) {
   const [modalType, setModalType] = useState(null); // 'in' | 'out' | null
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('Sales');
@@ -39,8 +39,8 @@ export default function CashbookModule({ entries, onAddEntry, onDeleteEntry }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Daily Cashbook</h2>
-          <p className="text-xs text-slate-500">Track daily Cash In & Cash Out expenses</p>
+          <h2 className="text-lg font-bold text-slate-900">{t('dailyCashbook')}</h2>
+          <p className="text-xs text-slate-500">{t('cashbookSubtitle')}</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -49,7 +49,7 @@ export default function CashbookModule({ entries, onAddEntry, onDeleteEntry }) {
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
           >
             <ArrowDownLeft className="h-4 w-4" />
-            Cash In
+            {t('cashIn')}
           </button>
           <button
             type="button"
@@ -57,26 +57,26 @@ export default function CashbookModule({ entries, onAddEntry, onDeleteEntry }) {
             className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-700"
           >
             <ArrowUpRight className="h-4 w-4" />
-            Cash Out
+            {t('cashOut')}
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-3 gap-3">
         <div className="rounded-2xl border border-emerald-100 bg-white p-3.5 shadow-sm">
-          <p className="text-[11px] font-medium text-slate-500">Total In</p>
+          <p className="text-[11px] font-medium text-slate-500">{t('totalIn')}</p>
           <p className="mt-1 text-base font-bold text-emerald-600 sm:text-xl">
             {formatINR(totals.cashIn)}
           </p>
         </div>
         <div className="rounded-2xl border border-rose-100 bg-white p-3.5 shadow-sm">
-          <p className="text-[11px] font-medium text-slate-500">Total Out</p>
+          <p className="text-[11px] font-medium text-slate-500">{t('totalOut')}</p>
           <p className="mt-1 text-base font-bold text-rose-600 sm:text-xl">
             {formatINR(totals.cashOut)}
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
-          <p className="text-[11px] font-medium text-slate-500">Cash in Hand</p>
+          <p className="text-[11px] font-medium text-slate-500">{t('cashInHand')}</p>
           <p
             className={`mt-1 text-base font-bold sm:text-xl ${
               totals.balance >= 0 ? 'text-brand-700' : 'text-rose-600'

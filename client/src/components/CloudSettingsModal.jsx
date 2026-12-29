@@ -5,16 +5,21 @@ import {
   Download,
   Github,
   HardDrive,
+  Languages,
   RefreshCw,
   Upload,
   X,
 } from 'lucide-react';
+import { LANGUAGES } from '../utils/i18n';
 import { getCloudSettings, saveCloudSettings } from '../config/cloudConfig';
 import { githubDbService } from '../services/githubDbService';
 import { ledgerService } from '../services/ledgerService';
 
 export default function CloudSettingsModal({
   business,
+  lang,
+  onChangeLanguage,
+  t,
   onSaveBusiness,
   onDatabaseRestored,
   onClose,
@@ -83,7 +88,7 @@ export default function CloudSettingsModal({
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
             <Cloud className="h-5 w-5 text-brand-600" />
-            <h3 className="text-base font-bold text-slate-900">Business & Cloud Sync Settings</h3>
+            <h3 className="text-base font-bold text-slate-900">{t('settingsTitle')}</h3>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
             <X className="h-5 w-5" />
@@ -91,10 +96,33 @@ export default function CloudSettingsModal({
         </div>
 
         <form onSubmit={handleSaveAll} className="mt-4 space-y-5">
+          {/* Language Selector (English / Hindi / Gujarati) */}
+          <div className="space-y-2.5 rounded-xl border border-brand-100 bg-brand-50/40 p-3.5">
+            <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700">
+              <Languages className="h-4 w-4" /> {t('languageLabel')}
+            </h4>
+            <div className="grid grid-cols-3 gap-2">
+              {LANGUAGES.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => onChangeLanguage?.(item.code)}
+                  className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    lang === item.code
+                      ? 'bg-brand-600 text-white shadow-sm'
+                      : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {item.nativeLabel}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Business Profile */}
           <div className="space-y-3 rounded-xl border border-slate-200 p-3.5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Business Profile & UPI
+              {t('businessProfile')}
             </h4>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <input
@@ -233,7 +261,7 @@ export default function CloudSettingsModal({
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <Download className="h-4 w-4" />
-              Download JSON Backup
+              {t('downloadBackup')}
             </button>
 
             <div className="flex gap-2">
@@ -242,13 +270,13 @@ export default function CloudSettingsModal({
                 onClick={onClose}
                 className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600"
               >
-                Cancel
+                {t('cancel')}
               </button>
               <button
                 type="submit"
                 className="rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700"
               >
-                Save Settings
+                {t('saveSettings')}
               </button>
             </div>
           </div>

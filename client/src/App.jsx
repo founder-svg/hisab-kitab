@@ -20,11 +20,13 @@ import BillsModule from './components/BillsModule';
 import ReportsAndDriveModule from './components/ReportsAndDriveModule';
 import CloudSettingsModal from './components/CloudSettingsModal';
 
+import { createTranslator, getSavedLanguage, saveLanguage } from './utils/i18n';
+
 const NAV_ITEMS = [
-  { id: 'parties', label: 'Parties', icon: Users },
-  { id: 'cashbook', label: 'Cashbook', icon: Wallet },
-  { id: 'bills', label: 'Bills', icon: FileText },
-  { id: 'reports', label: 'Drive & Reports', icon: HardDrive },
+  { id: 'parties', labelKey: 'navParties', icon: Users },
+  { id: 'cashbook', labelKey: 'navCashbook', icon: Wallet },
+  { id: 'bills', labelKey: 'navBills', icon: FileText },
+  { id: 'reports', labelKey: 'navReports', icon: HardDrive },
 ];
 
 export default function App() {
@@ -32,12 +34,19 @@ export default function App() {
   const [partyTab, setPartyTab] = useState('customer'); // 'customer' | 'supplier'
   const [selectedPartyId, setSelectedPartyId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [lang, setLang] = useState(() => getSavedLanguage());
   const [version, setVersion] = useState(0);
   const [toast, setToast] = useState(null);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [installPrompt, setInstallPrompt] = useState(null);
 
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  const t = useCallback((key) => createTranslator(lang)(key), [lang]);
+
+  const handleChangeLanguage = (code) => {
+    const saved = saveLanguage(code);
+    setLang(saved);
+  };
 
   const notify = useCallback((message, type = 'info') => {
     setToast({ message, type });
@@ -111,15 +120,15 @@ export default function App() {
             ₹
           </div>
           <div>
-            <h1 className="text-base font-extrabold tracking-tight text-slate-900">Hisab Kitab</h1>
-            <p className="text-[11px] font-medium text-slate-400">Digital Khata CRM</p>
+            <h1 className="text-base font-extrabold tracking-tight text-slate-900">{t('appName')}</h1>
+            <p className="text-[11px] font-medium text-slate-400">{t('appSubtitle')}</p>
           </div>
         </div>
 
         {/* Business Switcher */}
         <div className="border-b border-slate-100 p-3">
           <label className="block px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Active Khata
+            {t('activeKhata')}
           </label>
           <select
             value={activeBusiness.id}
@@ -131,7 +140,7 @@ export default function App() {
                 {b.name}
               </option>
             ))}
-            <option value="__new__">+ Add New Khata Book</option>
+            <option value="__new__">{t('addNewKhata')}</option>
           </select>
         </div>
 
@@ -154,7 +163,7 @@ export default function App() {
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                {item.label}
+                {t(item.labelKey)}
               </button>
             );
           })}
@@ -168,7 +177,7 @@ export default function App() {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700"
             >
               <Smartphone className="h-4 w-4" />
-              Install Desktop / App
+              {t('installApp')}
             </button>
           )}
           <button
@@ -178,7 +187,7 @@ export default function App() {
           >
             <span className="flex items-center gap-2">
               <Cloud className="h-4 w-4 text-brand-600" />
-              Cloud & GitHub DB
+              {t('cloudSettings')}
             </span>
             <Settings className="h-3.5 w-3.5 text-slate-400" />
           </button>
@@ -219,7 +228,7 @@ export default function App() {
               }`}
             >
               {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-              {isOnline ? 'Online' : 'Offline'}
+              {isOnline ? t('online') : t('offline')}
             </span>
             {installPrompt && (
               <button
@@ -248,6 +257,7 @@ export default function App() {
               summary={summary}
               partyTab={partyTab}
               setPartyTab={setPartyTab}
+              t={t}
               onSelectParty={(id) => setSelectedPartyId(id)}
               onAddParty={(data) => {
                 const created = ledgerService.addParty(data);
@@ -263,6 +273,7 @@ export default function App() {
               party={selectedParty}
               transactions={selectedPartyTxs}
               business={activeBusiness}
+              t={t}
               onBack={() => setSelectedPartyId(null)}
               onAddTransaction={(tx) => {
                 ledgerService.addTransaction(tx);
@@ -285,6 +296,7 @@ export default function App() {
           {activeNav === 'cashbook' && (
             <CashbookModule
               entries={cashbookEntries}
+              t={t}
               onAddEntry={(entry) => {
                 ledgerService.addCashbookEntry(entry);
                 refresh();
@@ -301,6 +313,7 @@ export default function App() {
             <BillsModule
               bills={bills}
               parties={allParties}
+              t={t}
               onAddBill={(bill) => {
                 ledgerService.addBill(bill);
                 refresh();
@@ -317,6 +330,7 @@ export default function App() {
             <ReportsAndDriveModule
               summary={allPartiesSummary}
               businessId={activeBusiness.id}
+              t={t}
               onNotify={notify}
             />
           )}
@@ -341,7 +355,7 @@ export default function App() {
               }`}
             >
               <Icon className="mb-0.5 h-5 w-5" />
-              <span>{item.label}</span>
+              <span>{t(item.labelKey)}</span>
             </button>
           );
         })}
@@ -351,6 +365,9 @@ export default function App() {
       {showSettings && (
         <CloudSettingsModal
           business={activeBusiness}
+          lang={lang}
+          onChangeLanguage={handleChangeLanguage}
+          t={t}
           onSaveBusiness={(bizData) => {
             ledgerService.saveBusiness(bizData);
             refresh();

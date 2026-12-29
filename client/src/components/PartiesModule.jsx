@@ -17,6 +17,7 @@ export default function PartiesModule({
   summary,
   partyTab,
   setPartyTab,
+  t,
   onSelectParty,
   onAddParty,
 }) {
@@ -89,7 +90,7 @@ export default function PartiesModule({
             }`}
           >
             <Users className="h-4 w-4" />
-            Customers
+            {t('customers')}
           </button>
           <button
             type="button"
@@ -101,7 +102,7 @@ export default function PartiesModule({
             }`}
           >
             <Truck className="h-4 w-4" />
-            Suppliers
+            {t('suppliers')}
           </button>
         </div>
 
@@ -111,7 +112,7 @@ export default function PartiesModule({
           className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 active:scale-[0.98]"
         >
           <UserPlus className="h-4 w-4" />
-          <span>Add {partyTab === 'supplier' ? 'Supplier' : 'Customer'}</span>
+          <span>{partyTab === 'supplier' ? t('addSupplier') : t('addCustomer')}</span>
         </button>
       </div>
 
@@ -122,7 +123,7 @@ export default function PartiesModule({
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
               <ArrowDownLeft className="h-3.5 w-3.5" />
             </span>
-            You Will Get
+            {t('youWillGet')}
           </div>
           <p className="mt-2 text-xl font-bold text-emerald-600 sm:text-2xl">
             {formatINR(summary?.youWillGet || 0)}
@@ -134,7 +135,7 @@ export default function PartiesModule({
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-50 text-rose-600">
               <ArrowUpRight className="h-3.5 w-3.5" />
             </span>
-            You Will Give
+            {t('youWillGive')}
           </div>
           <p className="mt-2 text-xl font-bold text-rose-600 sm:text-2xl">
             {formatINR(summary?.youWillGive || 0)}
@@ -142,7 +143,7 @@ export default function PartiesModule({
         </div>
 
         <div className="col-span-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:col-span-1">
-          <div className="text-xs font-medium text-slate-500">Net Balance</div>
+          <div className="text-xs font-medium text-slate-500">{t('netBalance')}</div>
           <p
             className={`mt-2 text-xl font-bold sm:text-2xl ${
               (summary?.netBalance || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'
@@ -162,7 +163,7 @@ export default function PartiesModule({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={`Search ${partyTab} by name or phone...`}
+            placeholder={t('searchPlaceholder')}
             className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           />
         </div>
@@ -170,10 +171,10 @@ export default function PartiesModule({
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           <Filter className="mr-1 h-4 w-4 shrink-0 text-slate-400" />
           {[
-            { id: 'all', label: 'All' },
-            { id: 'get', label: 'To Collect' },
-            { id: 'give', label: 'To Pay' },
-            { id: 'settled', label: 'Settled' },
+            { id: 'all', label: t('filterAll') },
+            { id: 'get', label: t('filterCollect') },
+            { id: 'give', label: t('filterPay') },
+            { id: 'settled', label: t('filterSettled') },
           ].map((f) => (
             <button
               key={f.id}
@@ -259,7 +260,7 @@ export default function PartiesModule({
                           {formatINR(party.balance)}
                         </p>
                         <p className="text-[11px] font-medium text-slate-400">
-                          {isGet ? "You'll Get" : isGive ? "You'll Give" : 'Settled'}
+                          {isGet ? t('youWillGet') : isGive ? t('youWillGive') : t('settled')}
                         </p>
                       </div>
                       <ChevronRight className="h-4 w-4 text-slate-300" />

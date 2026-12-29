@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FilePlus2, FileText, Plus, Printer, Trash2, X } from 'lucide-react';
 import { formatDate, formatINR } from '../utils/format';
 
-export default function BillsModule({ bills, parties, onAddBill, onDeleteBill }) {
+export default function BillsModule({ bills, parties, t, onAddBill, onDeleteBill }) {
   const [showCreate, setShowCreate] = useState(false);
   const [billType, setBillType] = useState('sale');
   const [partyId, setPartyId] = useState('');
@@ -42,8 +42,8 @@ export default function BillsModule({ bills, parties, onAddBill, onDeleteBill })
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Bills & Invoices</h2>
-          <p className="text-xs text-slate-500">Create bills & auto-update party Khata balance</p>
+          <h2 className="text-lg font-bold text-slate-900">{t('billsInvoices')}</h2>
+          <p className="text-xs text-slate-500">{t('billsSubtitle')}</p>
         </div>
         <button
           type="button"
@@ -51,7 +51,7 @@ export default function BillsModule({ bills, parties, onAddBill, onDeleteBill })
           className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
         >
           <FilePlus2 className="h-4 w-4" />
-          New Bill
+          {t('newBill')}
         </button>
       </div>
 

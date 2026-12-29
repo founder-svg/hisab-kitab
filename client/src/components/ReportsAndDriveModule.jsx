@@ -11,7 +11,7 @@ import { downloadCsv, formatDate, formatINR } from '../utils/format';
 import { cloudinaryDriveService } from '../services/cloudinaryDriveService';
 import { isCloudinaryConfigured } from '../config/cloudConfig';
 
-export default function ReportsAndDriveModule({ summary, businessId, onNotify }) {
+export default function ReportsAndDriveModule({ summary, businessId, t, onNotify }) {
   const [driveFiles, setDriveFiles] = useState(() => cloudinaryDriveService.listFiles(businessId));
   const [uploading, setUploading] = useState(false);
 
@@ -62,8 +62,8 @@ export default function ReportsAndDriveModule({ summary, businessId, onNotify })
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Party Ledger Reports</h2>
-            <p className="text-xs text-slate-500">Export CSV / Excel or print PDF statement</p>
+            <h2 className="text-lg font-bold text-slate-900">{t('partyLedgerReports')}</h2>
+            <p className="text-xs text-slate-500">{t('reportsSubtitle')}</p>
           </div>
           <div className="flex gap-2 no-print">
             <button
@@ -72,7 +72,7 @@ export default function ReportsAndDriveModule({ summary, businessId, onNotify })
               className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-700"
             >
               <Download className="h-4 w-4" />
-              Export CSV
+              {t('exportCsv')}
             </button>
             <button
               type="button"
@@ -80,7 +80,7 @@ export default function ReportsAndDriveModule({ summary, businessId, onNotify })
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <Printer className="h-4 w-4" />
-              Print PDF
+              {t('printPdf')}
             </button>
           </div>
         </div>
@@ -125,7 +125,7 @@ export default function ReportsAndDriveModule({ summary, businessId, onNotify })
               <HardDrive className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Cloudinary Cloud Drive</h3>
+              <h3 className="text-base font-bold text-slate-900">{t('cloudinaryDrive')}</h3>
               <p className="text-xs text-slate-500">
                 {stats.fileCount} files • {stats.usedMb} MB used of {stats.quotaGb} GB Free Pool •{' '}
                 <span className={cloudinaryActive ? 'font-semibold text-emerald-600' : 'font-semibold text-amber-600'}>
@@ -137,7 +137,7 @@ export default function ReportsAndDriveModule({ summary, businessId, onNotify })
 
           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800">
             <Upload className="h-4 w-4" />
-            <span>{uploading ? 'Uploading...' : 'Upload File'}</span>
+            <span>{uploading ? 'Uploading...' : t('uploadFile')}</span>
             <input type="file" className="hidden" onChange={handleUploadDrive} disabled={uploading} />
           </label>
         </div>

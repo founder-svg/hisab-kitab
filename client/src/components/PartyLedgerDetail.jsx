@@ -20,6 +20,7 @@ export default function PartyLedgerDetail({
   party,
   transactions,
   business,
+  t,
   onBack,
   onAddTransaction,
   onDeleteTransaction,
@@ -148,7 +149,7 @@ export default function PartyLedgerDetail({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Phone className="h-3.5 w-3.5" />
-                Call
+                {t('call')}
               </a>
             )}
             <a
@@ -158,7 +159,7 @@ export default function PartyLedgerDetail({
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100"
             >
               <MessageCircle className="h-3.5 w-3.5" />
-              Remind
+              {t('remind')}
             </a>
             <button
               type="button"
@@ -166,7 +167,7 @@ export default function PartyLedgerDetail({
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <Printer className="h-3.5 w-3.5" />
-              Print
+              {t('print')}
             </button>
             <button
               type="button"
@@ -195,7 +196,7 @@ export default function PartyLedgerDetail({
           }`}
         >
           <span className="text-sm font-semibold">
-            {isGet ? 'You Will Get' : isGive ? 'You Will Give' : 'Account Settled'}
+            {isGet ? t('youWillGet') : isGive ? t('youWillGive') : t('settled')}
           </span>
           <span className="text-xl font-extrabold">{formatINR(netBalance)}</span>
         </div>
@@ -209,7 +210,7 @@ export default function PartyLedgerDetail({
           className="flex items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-rose-700"
         >
           <ArrowUpRight className="h-5 w-5" />
-          YOU GAVE ₹ (Credit)
+          {t('youGaveBtn')}
         </button>
         <button
           type="button"
@@ -217,16 +218,16 @@ export default function PartyLedgerDetail({
           className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700"
         >
           <ArrowDownLeft className="h-5 w-5" />
-          YOU GOT ₹ (Payment)
+          {t('youGotBtn')}
         </button>
       </div>
 
       {/* Ledger Entries Table / Cards */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="grid grid-cols-12 border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          <div className="col-span-6">Entries</div>
-          <div className="col-span-3 text-right text-rose-600">You Gave</div>
-          <div className="col-span-3 text-right text-emerald-600">You Got</div>
+          <div className="col-span-6">{t('entries')}</div>
+          <div className="col-span-3 text-right text-rose-600">{t('youGaveCol')}</div>
+          <div className="col-span-3 text-right text-emerald-600">{t('youGotCol')}</div>
         </div>
 
         {rows.length === 0 && !party.opening_balance ? (
@@ -321,7 +322,7 @@ export default function PartyLedgerDetail({
             className="flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
           >
             <ArrowUpRight className="h-4 w-4" />
-            YOU GAVE ₹
+            {t('youGaveBtn')}
           </button>
           <button
             type="button"
@@ -329,7 +330,7 @@ export default function PartyLedgerDetail({
             className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
           >
             <ArrowDownLeft className="h-4 w-4" />
-            YOU GOT ₹
+            {t('youGotBtn')}
           </button>
         </div>
       </div>
