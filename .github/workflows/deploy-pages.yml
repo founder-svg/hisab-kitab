@@ -36,10 +36,10 @@ jobs:
 
       - name: Build Hisab Kitab Web & PWA Client
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME }}
-          VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET }}
+          # Optional: once you add VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY,
+          # VITE_CLOUDINARY_CLOUD_NAME, or VITE_CLOUDINARY_UPLOAD_PRESET in
+          # GitHub > Settings > Secrets and variables > Actions, map them here.
+          # Otherwise configure them directly inside the app's Settings button.
           VITE_GITHUB_OWNER: founder-svg
           VITE_GITHUB_REPO: hisab-kitab
           VITE_GITHUB_BRANCH: main
