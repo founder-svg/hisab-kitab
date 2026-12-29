@@ -1,0 +1,16 @@
+{
+  "name": "hisab-kitab-workspace",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Hisab Kitab - Online Khatabook & Party Ledger CRM (Web, PWA, Android, iOS, Windows, MacBook)",
+  "scripts": {
+    "dev": "cd client && npm run dev",
+    "build": "cd client && npm run build",
+    "preview": "cd client && npm run preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/founder-svg/hisab-kitab.git"
+  },
+  "license": "ISC"
+}
