@@ -2,6 +2,12 @@ import { getCloudSettings, getSupabaseClient, isCloudinaryConfigured } from '../
 import { storage } from '../utils/storage';
 
 const DRIVE_FILES_KEY = 'hisab_kitab_drive_files';
+const driveListeners = new Set();
+
+export function onDriveChange(listener) {
+  driveListeners.add(listener);
+  return () => driveListeners.delete(listener);
+}
 
 function readDriveFiles() {
   try {
@@ -11,11 +17,20 @@ function readDriveFiles() {
   }
 }
 
-function saveDriveFiles(files) {
+function saveDriveFiles(files, { silent = false } = {}) {
   try {
     storage.setItem(DRIVE_FILES_KEY, JSON.stringify(files));
   } catch {
     // Ignore quota errors so uploads still succeed in memory.
+  }
+  if (!silent) {
+    driveListeners.forEach((listener) => {
+      try {
+        listener();
+      } catch {
+        // Ignore listener failures.
+      }
+    });
   }
 }
 
@@ -116,6 +131,7 @@ export const cloudinaryDriveService = {
       entity_id: entityId,
       is_deleted: false,
       created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     };
 
     const files = readDriveFiles();
@@ -148,11 +164,19 @@ export const cloudinaryDriveService = {
   },
 
   deleteFile(id) {
-    const files = readDriveFiles().map((f) => (f.id === id ? { ...f, is_deleted: true } : f));
+    const files = readDriveFiles().map((f) =>
+      f.id === id
+        ? { ...f, is_deleted: true, updated_at: new Date().toISOString() }
+        : f
+    );
     saveDriveFiles(files);
   },
 
-  replaceAll(files) {
-    saveDriveFiles(Array.isArray(files) ? files : []);
+  exportAll() {
+    return readDriveFiles();
+  },
+
+  replaceAll(files, options = {}) {
+    saveDriveFiles(Array.isArray(files) ? files : [], options);
   },
 };

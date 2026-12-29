@@ -143,3 +143,28 @@ export function hasDatabaseContent(raw) {
     DB_COLLECTIONS.some((name) => db[name].length > 0)
   );
 }
+
+/**
+ * Shape of the database that is safe to store in GitHub: base64 data-URL
+ * files (local-only fallbacks when Cloudinary is not configured) are stripped
+ * so the repository stays small and never holds raw file blobs.
+ */
+export function toCloudDatabase(raw) {
+  const db = normalizeDatabase(raw);
+  db.drive_files = db.drive_files.map((file) => {
+    if (typeof file?.web_view_link === 'string' && file.web_view_link.startsWith('data:')) {
+      return { ...file, web_view_link: '', local_only: true };
+    }
+    return file;
+  });
+  return db;
+}
+
+export function cloudDatabasesEqual(aRaw, bRaw) {
+  const a = toCloudDatabase(aRaw);
+  const b = toCloudDatabase(bRaw);
+  for (let i = 0; i < DB_COLLECTIONS.length; i += 1) {
+    if (!listsEqual(a[DB_COLLECTIONS[i]], b[DB_COLLECTIONS[i]], byId)) return false;
+  }
+  return listsEqual(a.auth.users, b.auth.users, byEmail);
+}
