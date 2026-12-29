@@ -6,14 +6,14 @@ const volatileKeys = new Set();
 export const storage = {
   getItem(key) {
     try {
-      if (!volatileKeys.has(key)) {
-        const value = window.localStorage.getItem(key);
-        if (value !== null) return value;
-      }
+      const value = window.localStorage.getItem(key);
+      if (value !== null) return value;
+      // Only fall back to memory for keys that previously failed to persist.
+      return volatileKeys.has(key) && memory.has(key) ? memory.get(key) : null;
     } catch {
-      // Ignore storage access errors and use in-memory fallback.
+      // Storage is blocked entirely (Safari private mode / disabled cookies).
+      return memory.has(key) ? memory.get(key) : null;
     }
-    return memory.has(key) ? memory.get(key) : null;
   },
 
   setItem(key, value) {

@@ -21,11 +21,19 @@ export function getCloudSettings() {
     cloudinaryCloudName: saved.cloudinaryCloudName || env.VITE_CLOUDINARY_CLOUD_NAME || '',
     cloudinaryUploadPreset: saved.cloudinaryUploadPreset || env.VITE_CLOUDINARY_UPLOAD_PRESET || '',
     githubOwner: saved.githubOwner || env.VITE_GITHUB_OWNER || 'founder-svg',
-    githubRepo: saved.githubRepo || env.VITE_GITHUB_REPO || 'hisab-kitab',
+    // The database lives in its own (recommended: PRIVATE) repository so
+    // financial records never land in the public GitHub Pages website repo.
+    githubRepo:
+      saved.githubRepo ||
+      env.VITE_GITHUB_DATA_REPO ||
+      env.VITE_GITHUB_REPO ||
+      'hisab-kitab-data',
     githubBranch: saved.githubBranch || env.VITE_GITHUB_BRANCH || 'main',
     githubToken: saved.githubToken || '',
-    githubDbPath: saved.githubDbPath || 'data/hisab-kitab-db.json',
-    autoSyncGithub: Boolean(saved.autoSyncGithub),
+    githubDbPath:
+      saved.githubDbPath || env.VITE_GITHUB_DATA_PATH || 'data/hisab-kitab-db.json',
+    autoSyncGithub:
+      saved.autoSyncGithub !== undefined ? Boolean(saved.autoSyncGithub) : true,
   };
 }
 
