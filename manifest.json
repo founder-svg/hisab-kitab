@@ -1,0 +1,19 @@
+{
+  "name": "Hisab Kitab — Digital Khata Book",
+  "short_name": "Hisab Kitab",
+  "description": "Manage Customers, Suppliers, You Gave / You Got Ledger, Cashbook, Bills & Cloudinary Drive.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f3691",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

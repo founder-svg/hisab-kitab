@@ -5,7 +5,7 @@
   "description": "Hisab Kitab - Online Khatabook & Party Ledger CRM (Web, PWA, Android, iOS, Windows, MacBook)",
   "scripts": {
     "dev": "cd client && npm run dev",
-    "build": "cd client && npm run build",
+    "build": "cd client && npm run build && cd .. && node scripts/sync-pages.js",
     "preview": "cd client && npm run preview"
   },
   "repository": {
