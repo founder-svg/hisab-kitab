@@ -13,6 +13,9 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { ledgerService } from './services/ledgerService';
+import { authService } from './services/authService';
+import { syncService } from './services/syncService';
+import AuthScreen from './components/AuthScreen';
 import PartiesModule from './components/PartiesModule';
 import PartyLedgerDetail from './components/PartyLedgerDetail';
 import CashbookModule from './components/CashbookModule';
@@ -22,6 +25,7 @@ import CloudSettingsModal from './components/CloudSettingsModal';
 import BottomSheet from './components/BottomSheet';
 
 import { createTranslator, getSavedLanguage, saveLanguage } from './utils/i18n';
+import { getSyncBadge } from './utils/syncBadge';
 
 const NAV_ITEMS = [
   { id: 'parties', labelKey: 'navParties', icon: Users },
@@ -31,6 +35,8 @@ const NAV_ITEMS = [
 ];
 
 export default function App() {
+  const [user, setUser] = useState(() => authService.getSession());
+  const [syncState, setSyncState] = useState(() => syncService.getState());
   const [activeNav, setActiveNav] = useState('parties');
   const [partyTab, setPartyTab] = useState('customer'); // 'customer' | 'supplier'
   const [selectedPartyId, setSelectedPartyId] = useState(null);
@@ -58,6 +64,19 @@ export default function App() {
     window.setTimeout(() => setToast(null), 3200);
   }, []);
 
+  const handleAuthenticated = useCallback((nextUser) => {
+    setUser(nextUser);
+    setVersion((v) => v + 1);
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    setShowSettings(false);
+    setSelectedPartyId(null);
+    setActiveNav('parties');
+    authService.logout();
+    setUser(null);
+  }, []);
+
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
@@ -74,6 +93,38 @@ export default function App() {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
     };
   }, []);
+
+  // Live sync status for the header badge and settings panel.
+  useEffect(() => {
+    const unsubscribe = syncService.subscribe(setSyncState);
+    return () => unsubscribe();
+  }, []);
+
+  // Start GitHub auto-sync only while a user is signed in; stop on logout.
+  const userId = user?.id || null;
+  useEffect(() => {
+    if (!userId) return undefined;
+    syncService.initSync();
+    return () => syncService.stopSync();
+  }, [userId]);
+
+  // Re-render whenever a sync merge imported newer cloud records.
+  useEffect(() => {
+    if (syncState.dataVersion > 0) refresh();
+  }, [syncState.dataVersion, refresh]);
+
+  // --- Auth gate: keep the login screen free of ledger side effects so a new
+  // device never creates a phantom default khata before its cloud data loads.
+  if (!user) {
+    return (
+      <AuthScreen
+        lang={lang}
+        onChangeLanguage={handleChangeLanguage}
+        t={t}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
 
   // Recompute state from ledgerService whenever version changes
   const businesses = ledgerService.getBusinesses();
@@ -94,6 +145,7 @@ export default function App() {
   void version;
 
   const inPartyDetail = activeNav === 'parties' && Boolean(selectedParty);
+  const syncBadge = getSyncBadge(syncState.status, t);
 
   const handleInstallApp = async () => {
     if (!installPrompt) return;
@@ -244,14 +296,28 @@ export default function App() {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold sm:px-2.5 ${
-                  isOnline ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
-                }`}
-              >
-                {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-                <span>{isOnline ? t('online') : t('offline')}</span>
-              </span>
+              {syncState.configured ? (
+                <span
+                  role="status"
+                  title={syncState.lastError || syncBadge.label}
+                  aria-label={`${t('syncSection')}: ${syncBadge.label}`}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold sm:px-2.5 ${syncBadge.tone}`}
+                >
+                  <syncBadge.Icon
+                    className={`h-3 w-3 shrink-0 ${syncBadge.spin ? 'animate-spin' : ''}`}
+                  />
+                  <span className="whitespace-nowrap">{syncBadge.label}</span>
+                </span>
+              ) : (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold sm:px-2.5 ${
+                    isOnline ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                  }`}
+                >
+                  {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+                  <span>{isOnline ? t('online') : t('offline')}</span>
+                </span>
+              )}
               {installPrompt && (
                 <button
                   type="button"
@@ -402,11 +468,13 @@ export default function App() {
           lang={lang}
           onChangeLanguage={handleChangeLanguage}
           t={t}
+          user={user}
           onSaveBusiness={(bizData) => {
             ledgerService.saveBusiness(bizData);
             refresh();
           }}
           onDatabaseRestored={refresh}
+          onLogout={handleLogout}
           onClose={() => setShowSettings(false)}
           onNotify={notify}
         />

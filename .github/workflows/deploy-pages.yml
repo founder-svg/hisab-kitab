@@ -36,16 +36,24 @@ jobs:
 
       - name: Build Hisab Kitab Web & PWA Client
         env:
-          # Optional: once you add VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY,
-          # VITE_CLOUDINARY_CLOUD_NAME, or VITE_CLOUDINARY_UPLOAD_PRESET in
-          # GitHub > Settings > Secrets and variables > Actions, map them here.
-          # Otherwise configure them directly inside the app's Settings button.
+          # Public defaults baked into the website bundle.
+          # The GitHub token and financial data NEVER go here: the token is
+          # entered by the owner inside the app and the database lives in the
+          # separate PRIVATE data repository below.
           VITE_GITHUB_OWNER: founder-svg
-          VITE_GITHUB_REPO: hisab-kitab
+          VITE_GITHUB_DATA_REPO: hisab-kitab-data
           VITE_GITHUB_BRANCH: main
+          VITE_GITHUB_DATA_PATH: data/hisab-kitab-db.json
+          # Optional public Cloudinary values. Add them as Repository Variables
+          # (Settings > Secrets and variables > Actions > Variables tab) or
+          # configure Cloudinary directly inside the app's Settings screen.
+          VITE_CLOUDINARY_CLOUD_NAME: ${{ vars.VITE_CLOUDINARY_CLOUD_NAME }}
+          VITE_CLOUDINARY_UPLOAD_PRESET: ${{ vars.VITE_CLOUDINARY_UPLOAD_PRESET }}
         run: |
           cd client
           npm run build
+          # Custom domain: put your domain in a CNAME file at the repo root
+          # (e.g. hisab.yourdomain.com) and it is copied into the build.
           if [ -f ../CNAME ]; then cp ../CNAME dist/CNAME; fi
 
       - name: Setup Pages

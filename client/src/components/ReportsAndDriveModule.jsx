@@ -5,10 +5,11 @@ import { cloudinaryDriveService } from '../services/cloudinaryDriveService';
 import { isCloudinaryConfigured } from '../config/cloudConfig';
 
 export default function ReportsAndDriveModule({ summary, businessId, t, onNotify }) {
-  const [driveFiles, setDriveFiles] = useState(() =>
-    cloudinaryDriveService.listFiles(businessId)
-  );
+  // Re-read on every render so records pulled by GitHub sync appear instantly.
+  const [, setDriveTick] = useState(0);
+  const driveFiles = cloudinaryDriveService.listFiles(businessId);
   const [uploading, setUploading] = useState(false);
+  const refreshDrive = () => setDriveTick((v) => v + 1);
 
   const stats = cloudinaryDriveService.getStorageStats(businessId);
   const cloudinaryActive = isCloudinaryConfigured();
@@ -47,14 +48,14 @@ export default function ReportsAndDriveModule({ summary, businessId, t, onNotify
     if (res.error) {
       onNotify?.(res.error, 'error');
     } else {
-      setDriveFiles(cloudinaryDriveService.listFiles(businessId));
+      refreshDrive();
       onNotify?.('File saved to Drive!', 'success');
     }
   };
 
   const handleDeleteFile = (id) => {
     cloudinaryDriveService.deleteFile(id);
-    setDriveFiles(cloudinaryDriveService.listFiles(businessId));
+    refreshDrive();
   };
 
   return (
@@ -221,12 +222,13 @@ export default function ReportsAndDriveModule({ summary, businessId, t, onNotify
                     {f.title || f.file_name}
                   </p>
                   <p className="truncate text-[11px] text-slate-400">
-                    {f.folder_category} • {f.file_size_kb} KB • {f.drive_provider} •{' '}
+                    {f.folder_category} • {f.file_size_kb} KB •{' '}
+                    {f.drive_provider === 'local_cache' ? t('syncBadgeLocal') : f.drive_provider} •{' '}
                     {formatDate(f.created_at)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
-                  {f.web_view_link && (
+                  {f.web_view_link ? (
                     <a
                       href={f.web_view_link}
                       target="_blank"
@@ -237,6 +239,13 @@ export default function ReportsAndDriveModule({ summary, businessId, t, onNotify
                     >
                       <ExternalLink className="h-4 w-4" />
                     </a>
+                  ) : (
+                    <span
+                      className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
+                      title={t('syncBadgeLocal')}
+                    >
+                      {t('syncBadgeLocal')}
+                    </span>
                   )}
                   <button
                     type="button"

@@ -422,7 +422,9 @@ export const ledgerService = {
     return {
       version: 2,
       exported_at: new Date().toISOString(),
-      businesses: ensureDefaultBusiness(),
+      // Read raw businesses (do not auto-create a default) so a brand-new
+      // device syncing from the cloud never injects a phantom khata.
+      businesses: readList(STORAGE_KEYS.businesses, []),
       parties: readList(STORAGE_KEYS.parties, []),
       transactions: readList(STORAGE_KEYS.transactions, []),
       cashbook: readList(STORAGE_KEYS.cashbook, []),
