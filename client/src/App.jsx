@@ -2,9 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   Cloud,
-  Plus,
   Settings,
-  Smartphone,
   Users,
   Wifi,
   WifiOff,
@@ -39,7 +37,6 @@ export default function App() {
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [installPrompt, setInstallPrompt] = useState(null);
 
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   const t = useCallback((key) => createTranslator(lang)(key), [lang]);
@@ -70,17 +67,11 @@ export default function App() {
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
-    const onBeforeInstall = (e) => {
-      e.preventDefault();
-      setInstallPrompt(e);
-    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
     };
   }, []);
 
@@ -133,13 +124,6 @@ export default function App() {
 
   const inPartyDetail = activeNav === 'parties' && Boolean(selectedParty);
   const syncBadge = getSyncBadge(syncState.status, t);
-
-  const handleInstallApp = async () => {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    await installPrompt.userChoice;
-    setInstallPrompt(null);
-  };
 
   const handleSwitchBusiness = (id) => {
     if (id === '__new__') {
@@ -227,16 +211,6 @@ export default function App() {
         </nav>
 
         <div className="space-y-2 border-t border-slate-100 p-3">
-          {installPrompt && (
-            <button
-              type="button"
-              onClick={handleInstallApp}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700"
-            >
-              <Smartphone className="h-4 w-4" />
-              {t('installApp')}
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setShowSettings(true)}
@@ -304,16 +278,6 @@ export default function App() {
                   {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
                   <span>{isOnline ? t('online') : t('offline')}</span>
                 </span>
-              )}
-              {installPrompt && (
-                <button
-                  type="button"
-                  onClick={handleInstallApp}
-                  aria-label={t('installApp')}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white active:scale-95 sm:hidden"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
               )}
               <button
                 type="button"
