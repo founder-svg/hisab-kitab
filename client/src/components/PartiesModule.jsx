@@ -5,9 +5,9 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Phone,
+  CheckCircle2,
   ChevronRight,
   Users,
-  Truck,
   X,
 } from 'lucide-react';
 import { formatDate, formatINR } from '../utils/format';
@@ -33,8 +33,6 @@ const FILTERS = [
 
 export default function PartiesModule({
   summary,
-  partyTab,
-  setPartyTab,
   t,
   onSelectParty,
   onAddParty,
@@ -42,7 +40,9 @@ export default function PartiesModule({
   const [search, setSearch] = useState('');
   const [balanceFilter, setBalanceFilter] = useState('all');
   const [showAddModal, setShowAddModal] = useState(false);
-  const [form, setForm] = useState({ ...EMPTY_FORM, party_type: partyTab });
+  const [form, setForm] = useState({ ...EMPTY_FORM });
+
+  const totalCount = summary?.parties?.length || 0;
 
   const filteredParties = useMemo(() => {
     return (summary?.parties || []).filter((p) => {
@@ -60,7 +60,7 @@ export default function PartiesModule({
   }, [summary, search, balanceFilter]);
 
   const handleOpenAdd = () => {
-    setForm({ ...EMPTY_FORM, party_type: partyTab });
+    setForm({ ...EMPTY_FORM, party_type: 'customer' });
     setShowAddModal(true);
   };
 
@@ -69,6 +69,7 @@ export default function PartiesModule({
     if (!form.name.trim()) return;
     const created = onAddParty({
       ...form,
+      party_type: 'customer',
       opening_balance: Number(form.opening_balance) || 0,
     });
     setShowAddModal(false);
@@ -77,33 +78,13 @@ export default function PartiesModule({
 
   return (
     <div className="space-y-3.5 sm:space-y-4">
-      {/* Customers / Suppliers Tabs + Add button */}
+      {/* Header + Add Customer button */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid w-full grid-cols-2 rounded-xl bg-slate-200/80 p-1 sm:inline-flex sm:w-auto">
-          <button
-            type="button"
-            onClick={() => setPartyTab('customer')}
-            className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
-              partyTab === 'customer'
-                ? 'bg-white text-brand-700 shadow-sm'
-                : 'text-slate-600'
-            }`}
-          >
-            <Users className="h-4 w-4 shrink-0" />
-            <span className="truncate">{t('customers')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setPartyTab('supplier')}
-            className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
-              partyTab === 'supplier'
-                ? 'bg-white text-brand-700 shadow-sm'
-                : 'text-slate-600'
-            }`}
-          >
-            <Truck className="h-4 w-4 shrink-0" />
-            <span className="truncate">{t('suppliers')}</span>
-          </button>
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-bold text-slate-900">{t('customers')}</h2>
+          <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-xs font-bold tabular-nums text-slate-700">
+            {totalCount}
+          </span>
         </div>
 
         <button
@@ -112,12 +93,12 @@ export default function PartiesModule({
           className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 active:scale-[0.99] sm:w-auto"
         >
           <UserPlus className="h-4 w-4" />
-          <span>{partyTab === 'supplier' ? t('addSupplier') : t('addCustomer')}</span>
+          <span>{t('addCustomer')}</span>
         </button>
       </div>
 
-      {/* Khatabook Summary Cards */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+      {/* Summary Cards: You Will Get, You Will Give, You Got, Net Balance */}
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-3">
         <div className="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm sm:p-4">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 sm:text-xs">
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 sm:h-6 sm:w-6">
@@ -142,7 +123,19 @@ export default function PartiesModule({
           </p>
         </div>
 
-        <div className="col-span-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:col-span-1 sm:p-4">
+        <div className="rounded-2xl border border-sky-100 bg-white p-3 shadow-sm sm:p-4">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 sm:text-xs">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600 sm:h-6 sm:w-6">
+              <CheckCircle2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+            </span>
+            <span className="truncate">{t('youGot')}</span>
+          </div>
+          <p className="mt-1.5 break-words text-lg font-bold tabular-nums text-sky-600 sm:mt-2 sm:text-2xl">
+            {formatINR(summary?.youGot || 0)}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
           <div className="text-[11px] font-medium text-slate-500 sm:text-xs">
             {t('netBalance')}
           </div>
@@ -199,11 +192,10 @@ export default function PartiesModule({
               <Users className="h-7 w-7" />
             </div>
             <h3 className="mt-4 text-base font-semibold text-slate-900">
-              No {partyTab === 'supplier' ? 'suppliers' : 'customers'} found
+              {t('noPartiesTitle')}
             </h3>
             <p className="mt-1 max-w-sm text-sm text-slate-500">
-              Add your first {partyTab} to start tracking money given (Udhar) and money received
-              (Jama).
+              {t('noPartiesDesc')}
             </p>
             <button
               type="button"
@@ -211,7 +203,7 @@ export default function PartiesModule({
               className="mt-5 inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
             >
               <UserPlus className="h-4 w-4" />
-              Add {partyTab === 'supplier' ? 'Supplier' : 'Customer'}
+              {t('addCustomer')}
             </button>
           </div>
         ) : (
@@ -284,7 +276,7 @@ export default function PartiesModule({
         <BottomSheet onClose={() => setShowAddModal(false)} className="sm:max-w-md">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 className="text-base font-bold text-slate-900">
-              Add New {form.party_type === 'supplier' ? 'Supplier' : 'Customer'}
+              Add New Customer
             </h3>
             <button
               type="button"
@@ -313,36 +305,20 @@ export default function PartiesModule({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="min-w-0">
-                <label className="block text-xs font-semibold text-slate-600" htmlFor="party-phone">
-                  Mobile Number
-                </label>
-                <input
-                  id="party-phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  placeholder="9876543210"
-                  className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
-                />
-              </div>
-              <div className="min-w-0">
-                <label className="block text-xs font-semibold text-slate-600" htmlFor="party-type">
-                  Party Type
-                </label>
-                <select
-                  id="party-type"
-                  value={form.party_type}
-                  onChange={(e) => setForm({ ...form, party_type: e.target.value })}
-                  className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500 sm:text-sm"
-                >
-                  <option value="customer">Customer</option>
-                  <option value="supplier">Supplier</option>
-                </select>
-              </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600" htmlFor="party-phone">
+                Mobile Number
+              </label>
+              <input
+                id="party-phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="9876543210"
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -404,7 +380,7 @@ export default function PartiesModule({
                 type="submit"
                 className="min-h-[48px] flex-1 rounded-xl bg-brand-600 text-sm font-bold text-white active:bg-brand-700"
               >
-                Save {form.party_type === 'supplier' ? 'Supplier' : 'Customer'}
+                Save Customer
               </button>
             </div>
           </form>

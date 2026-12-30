@@ -2,13 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   Cloud,
-  FileText,
-  HardDrive,
   Plus,
   Settings,
   Smartphone,
   Users,
-  Wallet,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -18,9 +15,6 @@ import { syncService } from './services/syncService';
 import AuthScreen from './components/AuthScreen';
 import PartiesModule from './components/PartiesModule';
 import PartyLedgerDetail from './components/PartyLedgerDetail';
-import CashbookModule from './components/CashbookModule';
-import BillsModule from './components/BillsModule';
-import ReportsAndDriveModule from './components/ReportsAndDriveModule';
 import CloudSettingsModal from './components/CloudSettingsModal';
 import BottomSheet from './components/BottomSheet';
 
@@ -29,16 +23,12 @@ import { getSyncBadge } from './utils/syncBadge';
 
 const NAV_ITEMS = [
   { id: 'parties', labelKey: 'navParties', icon: Users },
-  { id: 'cashbook', labelKey: 'navCashbook', icon: Wallet },
-  { id: 'bills', labelKey: 'navBills', icon: FileText },
-  { id: 'reports', labelKey: 'navReports', icon: HardDrive },
 ];
 
 export default function App() {
   const [user, setUser] = useState(() => authService.getSession());
   const [syncState, setSyncState] = useState(() => syncService.getState());
   const [activeNav, setActiveNav] = useState('parties');
-  const [partyTab, setPartyTab] = useState('customer'); // 'customer' | 'supplier'
   const [selectedPartyId, setSelectedPartyId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showNewKhata, setShowNewKhata] = useState(false);
@@ -129,17 +119,14 @@ export default function App() {
   // Recompute state from ledgerService whenever version changes
   const businesses = ledgerService.getBusinesses();
   const activeBusiness = ledgerService.getActiveBusiness();
-  const summary = ledgerService.getBusinessSummary(activeBusiness.id, partyTab);
-  const allPartiesSummary = ledgerService.getBusinessSummary(activeBusiness.id, null);
-  const allParties = ledgerService.getParties(activeBusiness.id);
+  const summary = ledgerService.getBusinessSummary(activeBusiness.id, null);
+  const allParties = summary.parties;
   const selectedParty = selectedPartyId
     ? allParties.find((p) => p.id === selectedPartyId) || null
     : null;
   const selectedPartyTxs = selectedParty
     ? ledgerService.getTransactions(activeBusiness.id, selectedParty.id)
     : [];
-  const cashbookEntries = ledgerService.getCashbook(activeBusiness.id);
-  const bills = ledgerService.getBills(activeBusiness.id);
 
   // Unused version read to ensure recomputation triggers on every refresh
   void version;
@@ -341,12 +328,14 @@ export default function App() {
         </header>
 
         {/* Page Body */}
-        <main className="main-mobile-pad mx-auto w-full max-w-5xl flex-1 px-3 pt-3 sm:px-6 sm:pt-6">
-          {activeNav === 'parties' && !selectedParty && (
+        <main
+          className={`mx-auto w-full max-w-5xl flex-1 px-3 pt-3 sm:px-6 sm:pt-6 sm:pb-8 ${
+            inPartyDetail ? 'main-mobile-pad' : 'safe-bottom'
+          }`}
+        >
+          {!selectedParty && (
             <PartiesModule
               summary={summary}
-              partyTab={partyTab}
-              setPartyTab={setPartyTab}
               t={t}
               onSelectParty={(id) => setSelectedPartyId(id)}
               onAddParty={(data) => {
@@ -358,7 +347,7 @@ export default function App() {
             />
           )}
 
-          {activeNav === 'parties' && selectedParty && (
+          {selectedParty && (
             <PartyLedgerDetail
               party={selectedParty}
               transactions={selectedPartyTxs}
@@ -377,89 +366,13 @@ export default function App() {
               onDeleteParty={(id) => {
                 ledgerService.deleteParty(id);
                 refresh();
-                notify('Party archived', 'info');
+                notify('Customer archived', 'info');
               }}
-              onNotify={notify}
-            />
-          )}
-
-          {activeNav === 'cashbook' && (
-            <CashbookModule
-              entries={cashbookEntries}
-              t={t}
-              onAddEntry={(entry) => {
-                ledgerService.addCashbookEntry(entry);
-                refresh();
-                notify('Cashbook entry saved', 'success');
-              }}
-              onDeleteEntry={(id) => {
-                ledgerService.deleteCashbookEntry(id);
-                refresh();
-              }}
-            />
-          )}
-
-          {activeNav === 'bills' && (
-            <BillsModule
-              bills={bills}
-              parties={allParties}
-              t={t}
-              onAddBill={(bill) => {
-                ledgerService.addBill(bill);
-                refresh();
-                notify('Bill saved!', 'success');
-              }}
-              onDeleteBill={(id) => {
-                ledgerService.deleteBill(id);
-                refresh();
-              }}
-            />
-          )}
-
-          {activeNav === 'reports' && (
-            <ReportsAndDriveModule
-              summary={allPartiesSummary}
-              businessId={activeBusiness.id}
-              t={t}
               onNotify={notify}
             />
           )}
         </main>
       </div>
-
-      {/* Mobile Bottom Navigation (Android / iOS) — hidden inside party detail
-          where the Give/Take action bar takes over. */}
-      {!inPartyDetail && (
-        <nav
-          aria-label="Main navigation"
-          className="pb-safe no-print fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-slate-200 bg-white/95 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur sm:hidden"
-        >
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeNav === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => goToNav(item.id)}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[10px] font-semibold active:bg-slate-50 min-[360px]:text-[11px] ${
-                  active ? 'text-brand-700' : 'text-slate-500'
-                }`}
-              >
-                <span
-                  className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
-                    active ? 'bg-brand-50' : ''
-                  }`}
-                >
-                  <Icon className="h-[18px] w-[18px]" />
-                </span>
-                <span className="max-w-full truncate leading-tight">{t(item.labelKey)}</span>
-              </button>
-            );
-          })}
-        </nav>
-      )}
 
       {/* Settings Modal */}
       {showSettings && (

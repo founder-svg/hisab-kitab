@@ -16,11 +16,9 @@ Online Khatabook-inspired Party Ledger, Cashbook, Billing & Cloud Drive CRM buil
 ## Features
 - **Owner login system**: first-run owner setup, sign-in, 30-day session, change password, logout, and "Forgot password" reset using a one-time recovery code shown at signup. Works on mobile, Safari, and desktop.
 - **Automatic GitHub cloud sync**: every change is pushed after ~1.5 seconds (debounced); sync also runs on login, when coming back online, every 45 seconds while changes are pending, on manual "Sync Now", and after drive uploads. Pull → merge → push means two devices never overwrite each other; newest `updated_at` wins and soft deletes propagate.
-- **Parties Module (Customers & Suppliers)**: Track **You Will Get ₹** (Green), **You Will Give ₹** (Red), and Net Balance with search and filters.
+- **Parties Module (Customers)**: Track **You Will Get ₹** (Green), **You Will Give ₹** (Red), **You Got ₹** (Blue), and **Net Balance** with search, balance filters, and Add Customer.
 - **Party Ledger Detail**: Chronological **YOU GAVE ₹** / **YOU GOT ₹** entries with running balance, WhatsApp payment reminders (with UPI deep-link), bill/receipt attachments, and printable statements.
-- **Daily Cashbook**: Track daily Cash In & Cash Out with soft-delete sync.
-- **Bills & Invoices**: Create GST/Non-GST Sale & Purchase bills and auto-post due amounts to Party Ledger.
-- **Cloudinary Drive**: 25 GB free cloud storage for bills, receipts, and documents. Files uploaded without Cloudinary configured stay on the device only (marked "Local only").
+- **Cloudinary Receipt Storage**: 25 GB free cloud storage for bill and receipt attachments on ledger entries. Files uploaded without Cloudinary configured stay on the device only (marked "Local only").
 - **Backup & Restore**: Download a JSON backup of all business data or restore one from Settings (login accounts are never included in backups). Because cloud sync merges records instead of replacing the database, restoring an older backup adds or updates records but never deletes records that are newer in the cloud.
 - **Cross-Platform PWA**: Installable on Android, iOS (Safari Add to Home Screen), Windows, and MacBook.
 

@@ -145,7 +145,7 @@ export const ledgerService = {
       name: String(partyInput.name || '').trim(),
       phone: String(partyInput.phone || '').trim(),
       email: String(partyInput.email || '').trim(),
-      party_type: partyInput.party_type === 'supplier' ? 'supplier' : 'customer',
+      party_type: 'customer',
       address: String(partyInput.address || '').trim(),
       gstin: String(partyInput.gstin || '').trim(),
       opening_balance: Number(partyInput.opening_balance) || 0,
@@ -275,10 +275,14 @@ export const ledgerService = {
 
     let youWillGet = 0;
     let youWillGive = 0;
+    let youGot = 0;
+    let youGave = 0;
 
     const enrichedParties = parties.map((p) => {
       const pTxs = allTxs.filter((t) => t.party_id === p.id);
       const bal = this.getPartyBalance(p, pTxs);
+      youGot += bal.totalGot;
+      youGave += bal.totalGave;
       if (bal.net > 0) youWillGet += bal.net;
       else if (bal.net < 0) youWillGive += Math.abs(bal.net);
       return {
@@ -296,6 +300,8 @@ export const ledgerService = {
     return {
       youWillGet,
       youWillGive,
+      youGot,
+      youGave,
       netBalance: youWillGet - youWillGive,
       parties: enrichedParties,
     };

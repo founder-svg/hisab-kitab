@@ -137,12 +137,7 @@ export default function PartyLedgerDetail({
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h2 className="truncate text-base font-bold text-slate-900 sm:text-lg">{party.name}</h2>
-              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
-                {party.party_type}
-              </span>
-            </div>
+            <h2 className="truncate text-base font-bold text-slate-900 sm:text-lg">{party.name}</h2>
             <p className="truncate text-xs text-slate-500">
               {party.phone || 'No phone'}
               {party.address ? ` • ${party.address}` : ''}

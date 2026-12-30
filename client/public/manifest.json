@@ -1,7 +1,7 @@
 {
   "name": "Hisab Kitab — Digital Khata Book",
   "short_name": "Hisab Kitab",
-  "description": "Manage Customers, Suppliers, You Gave / You Got Ledger, Cashbook, Bills & Cloudinary Drive.",
+  "description": "Manage Customers, You Will Get, You Will Give, You Got & Net Balance ledger.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
