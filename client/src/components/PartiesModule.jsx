@@ -10,7 +10,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { formatDate, formatINR } from '../utils/format';
+import { formatDate, formatINR, roundMoney } from '../utils/format';
 import BottomSheet from './BottomSheet';
 
 const EMPTY_FORM = {
@@ -48,7 +48,7 @@ export default function PartiesModule({
     return (summary?.parties || []).filter((p) => {
       const q = search.trim().toLowerCase();
       if (q) {
-        const matchName = p.name.toLowerCase().includes(q);
+        const matchName = (p.name || '').toLowerCase().includes(q);
         const matchPhone = (p.phone || '').toLowerCase().includes(q);
         if (!matchName && !matchPhone) return false;
       }
@@ -66,11 +66,13 @@ export default function PartiesModule({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.name.trim()) return;
+    const cleanName = form.name.trim();
+    if (!cleanName) return;
     const created = onAddParty({
       ...form,
+      name: cleanName,
       party_type: 'customer',
-      opening_balance: Number(form.opening_balance) || 0,
+      opening_balance: Math.abs(roundMoney(form.opening_balance)),
     });
     setShowAddModal(false);
     if (created) onSelectParty(created.id);
@@ -211,8 +213,10 @@ export default function PartiesModule({
             {filteredParties.map((party) => {
               const isGet = party.balance > 0;
               const isGive = party.balance < 0;
-              const initials = party.name
-                .split(' ')
+              const initials = (party.name || '')
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean)
                 .slice(0, 2)
                 .map((w) => w[0]?.toUpperCase() || '')
                 .join('');

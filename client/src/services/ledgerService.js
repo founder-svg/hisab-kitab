@@ -1,7 +1,7 @@
 import { getSupabaseClient } from '../config/cloudConfig';
 import { cloudinaryDriveService } from './cloudinaryDriveService';
 import { storage } from '../utils/storage';
-import { dateSortValue, todayLocalISODate } from '../utils/format';
+import { dateSortValue, roundMoney, todayLocalISODate } from '../utils/format';
 
 const STORAGE_KEYS = {
   businesses: 'hk_businesses',
@@ -148,7 +148,7 @@ export const ledgerService = {
       party_type: 'customer',
       address: String(partyInput.address || '').trim(),
       gstin: String(partyInput.gstin || '').trim(),
-      opening_balance: Number(partyInput.opening_balance) || 0,
+      opening_balance: Math.abs(roundMoney(partyInput.opening_balance)),
       opening_type: partyInput.opening_type === 'got' ? 'got' : 'gave',
       credit_limit: Number(partyInput.credit_limit) || 0,
       reminder_date: partyInput.reminder_date || '',
@@ -209,13 +209,14 @@ export const ledgerService = {
       business_id: businessId,
       party_id: txInput.party_id,
       tx_type: txInput.tx_type === 'got' ? 'got' : 'gave', // 'gave' = You Gave (+), 'got' = You Got (-)
-      amount: Math.abs(Number(txInput.amount) || 0),
+      amount: Math.abs(roundMoney(txInput.amount)),
       payment_mode: txInput.payment_mode || 'Cash',
       tx_date: txInput.tx_date || now,
       notes: String(txInput.notes || '').trim(),
       bill_number: String(txInput.bill_number || '').trim(),
       attachment_url: txInput.attachment_url || '',
       attachment_public_id: txInput.attachment_public_id || '',
+      ...(txInput.attachment_local_only ? { attachment_local_only: true } : {}),
       is_deleted: false,
       created_at: now,
       updated_at: now,
@@ -224,9 +225,6 @@ export const ledgerService = {
     const all = readList(STORAGE_KEYS.transactions, []);
     all.unshift(tx);
     writeList(STORAGE_KEYS.transactions, all);
-
-    // Touch party updated_at so recent parties bubble up
-    this.updateParty(tx.party_id, {});
 
     const sb = getSupabaseClient();
     if (sb) {
@@ -259,10 +257,13 @@ export const ledgerService = {
       else totalGot += Number(t.amount) || 0;
     });
 
+    const roundedGave = roundMoney(totalGave);
+    const roundedGot = roundMoney(totalGot);
+
     return {
-      totalGave,
-      totalGot,
-      net: totalGave - totalGot,
+      totalGave: roundedGave,
+      totalGot: roundedGot,
+      net: roundMoney(roundedGave - roundedGot),
       lastTxDate: txs[0]?.tx_date || party.updated_at || party.created_at,
     };
   },
@@ -297,12 +298,15 @@ export const ledgerService = {
 
     enrichedParties.sort((a, b) => dateSortValue(b.lastTxDate) - dateSortValue(a.lastTxDate));
 
+    const roundedWillGet = roundMoney(youWillGet);
+    const roundedWillGive = roundMoney(youWillGive);
+
     return {
-      youWillGet,
-      youWillGive,
-      youGot,
-      youGave,
-      netBalance: youWillGet - youWillGive,
+      youWillGet: roundedWillGet,
+      youWillGive: roundedWillGive,
+      youGot: roundMoney(youGot),
+      youGave: roundMoney(youGave),
+      netBalance: roundMoney(roundedWillGet - roundedWillGive),
       parties: enrichedParties,
     };
   },

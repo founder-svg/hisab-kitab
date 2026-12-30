@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Cloud,
@@ -34,6 +34,7 @@ export default function App() {
   const [lang, setLang] = useState(() => getSavedLanguage());
   const [version, setVersion] = useState(0);
   const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -47,8 +48,16 @@ export default function App() {
   };
 
   const notify = useCallback((message, type = 'info') => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     setToast({ message, type });
-    window.setTimeout(() => setToast(null), 3200);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast(null);
+    }, 3200);
+  }, []);
+
+  useEffect(() => () => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
   }, []);
 
   const handleAuthenticated = useCallback((nextUser) => {
@@ -57,8 +66,14 @@ export default function App() {
   }, []);
 
   const handleLogout = useCallback(() => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
     setShowSettings(false);
+    setShowNewKhata(false);
     setSelectedPartyId(null);
+    setToast(null);
     setActiveNav('parties');
     authService.logout();
     setUser(null);
@@ -402,7 +417,9 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="toast-above-nav pointer-events-none fixed left-1/2 z-[60] max-w-[90vw] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2.5 text-center text-xs font-semibold text-white shadow-lg"
+          className={`pointer-events-none fixed left-1/2 z-[60] max-w-[90vw] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2.5 text-center text-xs font-semibold text-white shadow-lg sm:bottom-6 ${
+            inPartyDetail ? 'toast-above-nav' : 'bottom-[max(1.25rem,var(--safe-bottom))]'
+          }`}
         >
           {toast.message}
         </div>

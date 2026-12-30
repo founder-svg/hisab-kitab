@@ -19,6 +19,7 @@ import {
   formatDateTime,
   formatINR,
   parseLocalDateTime,
+  roundMoney,
   toLocalDateTimeInput,
 } from '../utils/format';
 import { cloudinaryDriveService } from '../services/cloudinaryDriveService';
@@ -55,12 +56,14 @@ export default function PartyLedgerDetail({
         : 0;
 
     const computed = asc.map((tx) => {
-      running += tx.tx_type === 'gave' ? Number(tx.amount) : -Number(tx.amount);
+      running = roundMoney(
+        running + (tx.tx_type === 'gave' ? Number(tx.amount) || 0 : -(Number(tx.amount) || 0))
+      );
       return { ...tx, runningBalance: running };
     });
 
     return {
-      netBalance: running,
+      netBalance: roundMoney(running),
       rows: computed.reverse(),
     };
   }, [party, transactions]);
@@ -77,12 +80,14 @@ export default function PartyLedgerDetail({
 
   const handleSaveEntry = async (e) => {
     e.preventDefault();
-    const num = Number(amount);
+    const num = roundMoney(amount);
     if (!num || num <= 0 || uploading) return;
 
     setUploading(true);
     let attachmentUrl = '';
     let attachmentPublicId = '';
+    let attachmentLocalOnly = false;
+    let uploadWarning = '';
 
     if (file) {
       const res = await cloudinaryDriveService.uploadFile(file, {
@@ -93,10 +98,12 @@ export default function PartyLedgerDetail({
         title: `${party.name} - ${entryModal === 'gave' ? 'You Gave' : 'You Got'} ₹${num}`,
       });
       if (res.error) {
-        onNotify?.(res.error, 'error');
+        uploadWarning = res.error;
       } else if (res.data) {
         attachmentUrl = res.data.web_view_link;
         attachmentPublicId = res.data.drive_file_id;
+        attachmentLocalOnly = res.data.drive_provider === 'local_cache';
+        if (res.warning) uploadWarning = res.warning;
       }
     }
 
@@ -110,14 +117,19 @@ export default function PartyLedgerDetail({
       bill_number: billNumber,
       attachment_url: attachmentUrl,
       attachment_public_id: attachmentPublicId,
+      attachment_local_only: attachmentLocalOnly,
     });
 
     setUploading(false);
     setEntryModal(null);
-    onNotify?.(
-      `Saved ${entryModal === 'gave' ? 'You Gave' : 'You Got'} ${formatINR(num)}`,
-      'success'
-    );
+    if (uploadWarning) {
+      onNotify?.(uploadWarning, 'error');
+    } else {
+      onNotify?.(
+        `Saved ${entryModal === 'gave' ? 'You Gave' : 'You Got'} ${formatINR(num)}`,
+        'success'
+      );
+    }
   };
 
   const isGet = netBalance > 0;
@@ -271,7 +283,7 @@ export default function PartyLedgerDetail({
                       Bal: {formatINR(tx.runningBalance)}{' '}
                       {tx.runningBalance >= 0 ? 'Get' : 'Give'}
                     </span>
-                    {tx.attachment_url && (
+                    {tx.attachment_url ? (
                       <a
                         href={tx.attachment_url}
                         target="_blank"
@@ -282,7 +294,15 @@ export default function PartyLedgerDetail({
                         Bill
                         <ExternalLink className="h-2.5 w-2.5" />
                       </a>
-                    )}
+                    ) : tx.attachment_local_only ? (
+                      <span
+                        className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
+                        title={t('syncBadgeLocal')}
+                      >
+                        <Paperclip className="h-2.5 w-2.5" />
+                        {t('syncBadgeLocal')}
+                      </span>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => {
@@ -325,7 +345,7 @@ export default function PartyLedgerDetail({
                 </div>
                 <span
                   className={`shrink-0 font-bold tabular-nums ${
-                    party.opening_type === 'gave' ? 'text-rose-600' : 'text-emerald-600'
+                    party.opening_type === 'gave' ? 'text-emerald-600' : 'text-rose-600'
                   }`}
                 >
                   {formatINR(party.opening_balance)}

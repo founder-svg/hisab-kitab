@@ -67,9 +67,27 @@ function mergeByKey(localList, remoteList, keyFn) {
     if (!remote) return local;
     const localTs = recordTimestamp(local);
     const remoteTs = recordTimestamp(remote);
-    // Newer edit wins. On a tie keep the local copy so device-only fields
-    // (like locally cached file data) are never replaced by an empty remote one.
-    if (remoteTs > localTs) return remote;
+    // Newer edit wins. Preserve local base64 file/attachment blobs if the remote
+    // copy only has a stripped `local_only` placeholder.
+    if (remoteTs > localTs) {
+      if (
+        remote.local_only &&
+        !remote.web_view_link &&
+        typeof local.web_view_link === 'string' &&
+        local.web_view_link.startsWith('data:')
+      ) {
+        return { ...remote, web_view_link: local.web_view_link, local_only: true };
+      }
+      if (
+        remote.attachment_local_only &&
+        !remote.attachment_url &&
+        typeof local.attachment_url === 'string' &&
+        local.attachment_url.startsWith('data:')
+      ) {
+        return { ...remote, attachment_url: local.attachment_url, attachment_local_only: true };
+      }
+      return remote;
+    }
     return local;
   });
 }
@@ -156,6 +174,12 @@ export function toCloudDatabase(raw) {
       return { ...file, web_view_link: '', local_only: true };
     }
     return file;
+  });
+  db.transactions = db.transactions.map((tx) => {
+    if (typeof tx?.attachment_url === 'string' && tx.attachment_url.startsWith('data:')) {
+      return { ...tx, attachment_url: '', attachment_local_only: true };
+    }
+    return tx;
   });
   return db;
 }

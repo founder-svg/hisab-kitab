@@ -81,6 +81,7 @@ export const cloudinaryDriveService = {
     let url = '';
     let publicId = '';
     let provider = 'local_cache';
+    let warning = '';
 
     if (isCloudinaryConfigured()) {
       try {
@@ -103,6 +104,7 @@ export const cloudinaryDriveService = {
         // Fallback to local data URL for small files so user doesn't lose work
         if (file.size <= 1.5 * 1024 * 1024) {
           url = await fileToDataUrl(file);
+          warning = `Cloudinary upload failed (${err.message || 'network error'}). File saved on this device only.`;
         } else {
           return { data: null, error: err.message };
         }
@@ -160,7 +162,7 @@ export const cloudinaryDriveService = {
       }
     }
 
-    return { data: record, error: null };
+    return { data: record, error: null, ...(warning ? { warning } : {}) };
   },
 
   deleteFile(id) {

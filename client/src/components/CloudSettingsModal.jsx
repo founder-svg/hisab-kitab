@@ -78,7 +78,14 @@ export default function CloudSettingsModal({
 
   const handleSaveAll = () => {
     saveCloudSettings(settings);
-    onSaveBusiness(bizForm);
+    onSaveBusiness({
+      ...bizForm,
+      name: (bizForm.name || '').trim() || 'My Business Khata',
+      owner_name: (bizForm.owner_name || '').trim(),
+      phone: (bizForm.phone || '').trim(),
+      upi_id: (bizForm.upi_id || '').trim(),
+      gstin: (bizForm.gstin || '').trim(),
+    });
     syncService.onSettingsChanged();
     onNotify?.('Settings saved!', 'success');
     onClose();

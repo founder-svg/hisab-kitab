@@ -2,8 +2,13 @@ function pad2(value) {
   return String(value).padStart(2, '0');
 }
 
+export function roundMoney(value) {
+  const num = Math.round((Number(value) || 0) * 100) / 100;
+  return Object.is(num, -0) ? 0 : num;
+}
+
 export function formatINR(amount) {
-  const num = Math.abs(Number(amount) || 0);
+  const num = Math.abs(roundMoney(amount));
   try {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -112,13 +117,23 @@ export function todayLocalISODate(date = new Date()) {
 export function buildWhatsAppReminderUrl({ party, balance, business }) {
   const cleanPhone = String(party?.phone || '').replace(/[^0-9]/g, '');
   const phoneWithCode = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
-  const amountStr = formatINR(balance);
+  const rounded = roundMoney(balance);
+  const amountStr = formatINR(rounded);
   const bizName = business?.name || 'Hisab Kitab';
-  const upiLine = business?.upi_id
-    ? `\nPay via UPI: upi://pay?pa=${encodeURIComponent(business.upi_id)}&pn=${encodeURIComponent(bizName)}&am=${Math.abs(balance).toFixed(2)}&cu=INR`
-    : '';
+  const name = party?.name || '';
 
-  const text = `Namaste ${party?.name || ''},\nYour pending balance with *${bizName}* is *${amountStr}* (You Will Give).\nPlease settle at your convenience.${upiLine}\n\n_Sent via Hisab Kitab_`;
+  let text;
+  if (rounded > 0) {
+    const upiLine = business?.upi_id
+      ? `\nPay via UPI: upi://pay?pa=${encodeURIComponent(business.upi_id)}&pn=${encodeURIComponent(bizName)}&am=${rounded.toFixed(2)}&cu=INR`
+      : '';
+    text = `Namaste ${name},\nYour pending balance with *${bizName}* is *${amountStr}* (to pay).\nPlease settle at your convenience.${upiLine}\n\n_Sent via Hisab Kitab_`;
+  } else if (rounded < 0) {
+    text = `Namaste ${name},\nYour account with *${bizName}* currently has a credit balance of *${amountStr}* (payable by us).\n\n_Sent via Hisab Kitab_`;
+  } else {
+    text = `Namaste ${name},\nYour account with *${bizName}* is completely settled (₹0 balance). Thank you!\n\n_Sent via Hisab Kitab_`;
+  }
+
   const base = phoneWithCode ? `https://wa.me/${phoneWithCode}` : 'https://wa.me/';
   return `${base}?text=${encodeURIComponent(text)}`;
 }

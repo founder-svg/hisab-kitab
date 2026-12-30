@@ -37,9 +37,24 @@ export function getCloudSettings() {
   };
 }
 
+const TRIM_KEYS = [
+  'supabaseUrl',
+  'supabaseAnonKey',
+  'cloudinaryCloudName',
+  'cloudinaryUploadPreset',
+  'githubOwner',
+  'githubRepo',
+  'githubBranch',
+  'githubToken',
+  'githubDbPath',
+];
+
 export function saveCloudSettings(partial) {
   const current = getCloudSettings();
   const next = { ...current, ...partial };
+  TRIM_KEYS.forEach((key) => {
+    if (typeof next[key] === 'string') next[key] = next[key].trim();
+  });
   try {
     storage.setItem(SETTINGS_KEY, JSON.stringify(next));
   } catch {

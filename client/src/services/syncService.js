@@ -21,6 +21,7 @@ import { storage } from '../utils/storage';
 const META_KEY = 'hk_sync_meta';
 const PUSH_DEBOUNCE_MS = 1500;
 const RETRY_INTERVAL_MS = 45000;
+const FOCUS_SYNC_COOLDOWN_MS = 30000;
 
 const listeners = new Set();
 
@@ -54,6 +55,8 @@ let unsubLedger = null;
 let unsubDrive = null;
 let onlineHandler = null;
 let offlineHandler = null;
+let visibilityHandler = null;
+let lastFocusSyncAt = 0;
 
 function getState() {
   return { ...state };
@@ -159,7 +162,7 @@ async function performSync() {
   const counterAtStart = changeCounter;
   let lastError = '';
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     const pull = await githubDbService.pullDatabase();
     if (pull.error && !pull.notFound) {
       lastError = pull.error;
@@ -190,7 +193,7 @@ async function performSync() {
       lastError = '';
       break;
     }
-    if (push.conflict && attempt === 0) {
+    if (push.conflict && attempt < 2) {
       // Another device pushed between our pull and push: pull + merge + retry.
       continue;
     }
@@ -304,8 +307,17 @@ function initSync() {
     offlineHandler = () => {
       if (state.configured) setState({ status: 'offline' });
     };
+    visibilityHandler = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!state.configured || !state.autoSync || !isOnline()) return;
+      const now = Date.now();
+      if (now - lastFocusSyncAt < FOCUS_SYNC_COOLDOWN_MS) return;
+      lastFocusSyncAt = now;
+      scheduleSync(300);
+    };
     window.addEventListener('online', onlineHandler);
     window.addEventListener('offline', offlineHandler);
+    document.addEventListener('visibilitychange', visibilityHandler);
     retryTimer = window.setInterval(() => {
       if (
         state.configured &&
@@ -326,11 +338,13 @@ function stopSync() {
     if (retryTimer) window.clearInterval(retryTimer);
     if (onlineHandler) window.removeEventListener('online', onlineHandler);
     if (offlineHandler) window.removeEventListener('offline', offlineHandler);
+    if (visibilityHandler) document.removeEventListener('visibilitychange', visibilityHandler);
   }
   debounceTimer = null;
   retryTimer = null;
   onlineHandler = null;
   offlineHandler = null;
+  visibilityHandler = null;
   if (unsubLedger) unsubLedger();
   if (unsubDrive) unsubDrive();
   unsubLedger = null;
