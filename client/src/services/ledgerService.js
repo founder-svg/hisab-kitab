@@ -298,18 +298,16 @@ export const ledgerService = {
     );
     const allTxs = this.getTransactions(businessId);
 
-    let youWillGet = 0;
     let youWillGive = 0;
-    let youGot = 0;
-    let youGave = 0;
+    let youWillGet = 0;
+    let netSum = 0;
 
     const enrichedParties = parties.map((p) => {
       const pTxs = allTxs.filter((t) => t.party_id === p.id);
       const bal = this.getPartyBalance(p, pTxs);
-      youGot += bal.totalGot;
-      youGave += bal.totalGave;
-      if (bal.net > 0) youWillGet += bal.net;
-      else if (bal.net < 0) youWillGive += Math.abs(bal.net);
+      youWillGive += bal.totalGave;
+      youWillGet += bal.totalGot;
+      netSum += bal.net;
       return {
         ...p,
         balance: bal.net,
@@ -322,15 +320,18 @@ export const ledgerService = {
 
     enrichedParties.sort((a, b) => dateSortValue(b.lastTxDate) - dateSortValue(a.lastTxDate));
 
-    const roundedWillGet = roundMoney(youWillGet);
     const roundedWillGive = roundMoney(youWillGive);
+    const roundedWillGet = roundMoney(youWillGet);
+    // You Got = You Will Give − You Will Get (exact tally across all customers)
+    const youGot = roundMoney(roundedWillGive - roundedWillGet);
+    const netBalance = roundMoney(netSum);
 
     return {
-      youWillGet: roundedWillGet,
       youWillGive: roundedWillGive,
-      youGot: roundMoney(youGot),
-      youGave: roundMoney(youGave),
-      netBalance: roundMoney(roundedWillGet - roundedWillGive),
+      youWillGet: roundedWillGet,
+      youGot,
+      youGave: roundedWillGive,
+      netBalance,
       parties: enrichedParties,
     };
   },

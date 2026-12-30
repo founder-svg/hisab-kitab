@@ -329,7 +329,7 @@ export default function App() {
                     amount: initial_gave,
                     payment_mode: 'Opening',
                     tx_date: new Date(nowMs).toISOString(),
-                    notes: 'Initial You Gave',
+                    notes: 'Initial You Will Give',
                   });
                 }
                 if (initial_got > 0) {
@@ -340,7 +340,7 @@ export default function App() {
                     amount: initial_got,
                     payment_mode: 'Opening',
                     tx_date: new Date(nowMs + 1).toISOString(),
-                    notes: 'Initial You Got',
+                    notes: 'Initial You Will Get',
                   });
                 }
                 refresh();

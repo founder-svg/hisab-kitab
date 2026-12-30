@@ -10,7 +10,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { formatDate, formatINR, roundMoney } from '../utils/format';
+import { formatINR, roundMoney } from '../utils/format';
 import BottomSheet from './BottomSheet';
 
 const EMPTY_FORM = {
@@ -59,12 +59,11 @@ export default function PartiesModule({
     });
   }, [summary, search, balanceFilter]);
 
-  const previewGave = Math.max(0, roundMoney(form.initial_gave));
-  const previewGot = Math.max(0, roundMoney(form.initial_got));
-  const previewNet = roundMoney(previewGave - previewGot);
-  const previewWillGet = previewNet > 0 ? previewNet : 0;
-  const previewWillGive = previewNet < 0 ? Math.abs(previewNet) : 0;
-  const hasInitialAmounts = previewGave > 0 || previewGot > 0;
+  const previewGive = Math.max(0, roundMoney(form.initial_gave));
+  const previewGet = Math.max(0, roundMoney(form.initial_got));
+  // You Got = You Will Give − You Will Get
+  const previewYouGot = roundMoney(previewGive - previewGet);
+  const hasInitialAmounts = previewGive > 0 || previewGet > 0;
 
   const handleOpenAdd = () => {
     setForm({ ...EMPTY_FORM, party_type: 'customer' });
@@ -81,12 +80,12 @@ export default function PartiesModule({
       party_type: 'customer',
       address: form.address,
       opening_balance: 0,
-      initial_gave: previewGave,
-      initial_got: previewGot,
+      initial_gave: previewGive,
+      initial_got: previewGet,
     });
     setShowAddModal(false);
     // If initial amounts were entered, stay on the dashboard so the user
-    // immediately sees the updated You Will Get / Give / Got / Net Balance cards.
+    // immediately sees the updated You Will Give / Get / You Got / Net Balance cards.
     if (created && !hasInitialAmounts) onSelectParty(created.id);
   };
 
@@ -111,20 +110,8 @@ export default function PartiesModule({
         </button>
       </div>
 
-      {/* Summary Cards: You Will Get, You Will Give, You Got, Net Balance */}
+      {/* Summary Cards: You Will Give, You Will Get, You Got (Give − Get), Net Balance */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-3">
-        <div className="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm sm:p-4">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 sm:text-xs">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 sm:h-6 sm:w-6">
-              <ArrowDownLeft className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-            </span>
-            <span className="truncate">{t('youWillGet')}</span>
-          </div>
-          <p className="mt-1.5 break-words text-lg font-bold tabular-nums text-emerald-600 sm:mt-2 sm:text-2xl">
-            {formatINR(summary?.youWillGet || 0)}
-          </p>
-        </div>
-
         <div className="rounded-2xl border border-rose-100 bg-white p-3 shadow-sm sm:p-4">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 sm:text-xs">
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600 sm:h-6 sm:w-6">
@@ -137,6 +124,18 @@ export default function PartiesModule({
           </p>
         </div>
 
+        <div className="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm sm:p-4">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 sm:text-xs">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 sm:h-6 sm:w-6">
+              <ArrowDownLeft className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+            </span>
+            <span className="truncate">{t('youWillGet')}</span>
+          </div>
+          <p className="mt-1.5 break-words text-lg font-bold tabular-nums text-emerald-600 sm:mt-2 sm:text-2xl">
+            {formatINR(summary?.youWillGet || 0)}
+          </p>
+        </div>
+
         <div className="rounded-2xl border border-sky-100 bg-white p-3 shadow-sm sm:p-4">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 sm:text-xs">
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600 sm:h-6 sm:w-6">
@@ -144,7 +143,12 @@ export default function PartiesModule({
             </span>
             <span className="truncate">{t('youGot')}</span>
           </div>
-          <p className="mt-1.5 break-words text-lg font-bold tabular-nums text-sky-600 sm:mt-2 sm:text-2xl">
+          <p
+            className={`mt-1.5 break-words text-lg font-bold tabular-nums sm:mt-2 sm:text-2xl ${
+              (summary?.youGot || 0) < 0 ? 'text-rose-600' : 'text-sky-600'
+            }`}
+          >
+            {(summary?.youGot || 0) < 0 ? '-' : ''}
             {formatINR(summary?.youGot || 0)}
           </p>
         </div>
@@ -248,14 +252,17 @@ export default function PartiesModule({
                         <p className="truncate text-sm font-semibold text-slate-900">
                           {party.name}
                         </p>
-                        <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-slate-500 sm:gap-2 sm:text-xs">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 sm:text-xs">
                           {party.phone && (
                             <span className="inline-flex shrink-0 items-center gap-1">
                               <Phone className="h-3 w-3" />
                               {party.phone}
                             </span>
                           )}
-                          <span className="truncate">• {formatDate(party.lastTxDate)}</span>
+                          <span className="tabular-nums text-slate-400">
+                            {t('youWillGive')}: {formatINR(party.totalGave)} • {t('youWillGet')}:{' '}
+                            {formatINR(party.totalGot)}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -265,16 +272,17 @@ export default function PartiesModule({
                         <p
                           className={`whitespace-nowrap text-sm font-bold tabular-nums sm:text-base ${
                             isGet
-                              ? 'text-emerald-600'
+                              ? 'text-sky-600'
                               : isGive
                               ? 'text-rose-600'
                               : 'text-slate-500'
                           }`}
                         >
+                          {isGive ? '-' : ''}
                           {formatINR(party.balance)}
                         </p>
                         <p className="text-[10px] font-medium text-slate-400 sm:text-[11px]">
-                          {isGet ? t('youWillGet') : isGive ? t('youWillGive') : t('settled')}
+                          {isGet || isGive ? t('youGot') : t('settled')}
                         </p>
                       </div>
                       <ChevronRight className="h-4 w-4 text-slate-300" />
@@ -340,7 +348,7 @@ export default function PartiesModule({
             <div className="grid grid-cols-2 gap-3">
               <div className="min-w-0">
                 <label className="block text-xs font-semibold text-rose-600" htmlFor="party-initial-gave">
-                  You Gave (₹)
+                  {t('youWillGive')} (₹)
                 </label>
                 <input
                   id="party-initial-gave"
@@ -356,7 +364,7 @@ export default function PartiesModule({
               </div>
               <div className="min-w-0">
                 <label className="block text-xs font-semibold text-emerald-600" htmlFor="party-initial-got">
-                  You Got (₹)
+                  {t('youWillGet')} (₹)
                 </label>
                 <input
                   id="party-initial-got"
@@ -373,36 +381,39 @@ export default function PartiesModule({
             </div>
 
             {hasInitialAmounts && (
-              <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                <div>
-                  <span className="text-slate-500">{t('youWillGet')}</span>
-                  <p className="font-bold tabular-nums text-emerald-600">
-                    {formatINR(previewWillGet)}
-                  </p>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div>
+                    <span className="text-slate-500">{t('youWillGive')}</span>
+                    <p className="font-bold tabular-nums text-rose-600">
+                      {formatINR(previewGive)}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">{t('youWillGet')}</span>
+                    <p className="font-bold tabular-nums text-emerald-600">
+                      {formatINR(previewGet)}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">{t('youGot')}</span>
+                    <p
+                      className={`font-bold tabular-nums ${
+                        previewYouGot < 0 ? 'text-rose-600' : 'text-sky-600'
+                      }`}
+                    >
+                      {previewYouGot < 0 ? '-' : ''}
+                      {formatINR(previewYouGot)}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-slate-500">{t('youWillGive')}</span>
-                  <p className="font-bold tabular-nums text-rose-600">
-                    {formatINR(previewWillGive)}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-slate-500">{t('youGot')}</span>
-                  <p className="font-bold tabular-nums text-sky-600">
-                    {formatINR(previewGot)}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-slate-500">{t('netBalance')}</span>
-                  <p
-                    className={`font-bold tabular-nums ${
-                      previewNet >= 0 ? 'text-emerald-600' : 'text-rose-600'
-                    }`}
-                  >
-                    {previewNet < 0 ? '-' : ''}
-                    {formatINR(previewNet)}
-                  </p>
-                </div>
+                <p className="mt-2 border-t border-slate-200 pt-1.5 text-center text-[11px] tabular-nums text-slate-500">
+                  {t('youWillGive')} ({formatINR(previewGive)}) − {t('youWillGet')} ({formatINR(previewGet)}) ={' '}
+                  <strong className={previewYouGot < 0 ? 'text-rose-600' : 'text-sky-700'}>
+                    {previewYouGot < 0 ? '-' : ''}
+                    {formatINR(previewYouGot)}
+                  </strong>
+                </p>
               </div>
             )}
 

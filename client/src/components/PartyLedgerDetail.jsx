@@ -53,24 +53,26 @@ export default function PartyLedgerDetail({
   const [partyForm, setPartyForm] = useState({ name: '', phone: '', address: '' });
 
   // Calculate running balance chronologically (oldest -> newest), then display newest first
-  const { netBalance, rows } = useMemo(() => {
+  const { netBalance, totalGive, totalGet, rows } = useMemo(() => {
     const asc = [...transactions].sort((a, b) => dateSortValue(a.tx_date) - dateSortValue(b.tx_date));
-    let running =
-      party.opening_balance > 0
-        ? party.opening_type === 'got'
-          ? -Number(party.opening_balance)
-          : Number(party.opening_balance)
-        : 0;
+    let give = party.opening_balance > 0 && party.opening_type !== 'got' ? Number(party.opening_balance) : 0;
+    let get = party.opening_balance > 0 && party.opening_type === 'got' ? Number(party.opening_balance) : 0;
+    let running = roundMoney(give - get);
 
     const computed = asc.map((tx) => {
-      running = roundMoney(
-        running + (tx.tx_type === 'gave' ? Number(tx.amount) || 0 : -(Number(tx.amount) || 0))
-      );
+      const amt = Number(tx.amount) || 0;
+      if (tx.tx_type === 'gave') give += amt;
+      else get += amt;
+      running = roundMoney(give - get);
       return { ...tx, runningBalance: running };
     });
 
+    const roundedGive = roundMoney(give);
+    const roundedGet = roundMoney(get);
     return {
-      netBalance: roundMoney(running),
+      totalGive: roundedGive,
+      totalGet: roundedGet,
+      netBalance: roundMoney(roundedGive - roundedGet),
       rows: computed.reverse(),
     };
   }, [party, transactions]);
@@ -141,7 +143,7 @@ export default function PartyLedgerDetail({
         category: 'Receipts',
         entityType: 'ledger',
         entityId: party.id,
-        title: `${party.name} - ${entryModal === 'gave' ? 'You Gave' : 'You Got'} ₹${num}`,
+        title: `${party.name} - ${entryModal === 'gave' ? 'You Will Give' : 'You Will Get'} ₹${num}`,
       });
       if (res.error) {
         uploadWarning = res.error;
@@ -182,7 +184,7 @@ export default function PartyLedgerDetail({
       onNotify?.(t('entryUpdated'), 'success');
     } else {
       onNotify?.(
-        `Saved ${entryModal === 'gave' ? 'You Gave' : 'You Got'} ${formatINR(num)}`,
+        `Saved ${entryModal === 'gave' ? 'You Will Give' : 'You Will Get'} ${formatINR(num)}`,
         'success'
       );
     }
@@ -270,22 +272,30 @@ export default function PartyLedgerDetail({
           </button>
         </div>
 
-        {/* Net Balance Banner */}
+        {/* Tally Banner: You Will Give − You Will Get = You Got */}
         <div
-          className={`mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl px-3.5 py-3 ${
+          className={`mt-3 rounded-xl px-3.5 py-3 ${
             isGet
-              ? 'bg-emerald-50 text-emerald-900'
+              ? 'bg-sky-50 text-sky-900'
               : isGive
               ? 'bg-rose-50 text-rose-900'
               : 'bg-slate-100 text-slate-700'
           }`}
         >
-          <span className="text-xs font-semibold sm:text-sm">
-            {isGet ? t('youWillGet') : isGive ? t('youWillGive') : t('settled')}
-          </span>
-          <span className="text-lg font-extrabold tabular-nums sm:text-xl">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span className="text-xs font-semibold sm:text-sm">
+              {isGet || isGive ? t('youGot') : t('settled')}
+            </span>
+            <span className="text-lg font-extrabold tabular-nums sm:text-xl">
+              {isGive ? '-' : ''}
+              {formatINR(netBalance)}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] tabular-nums opacity-80">
+            {t('youWillGive')} ({formatINR(totalGive)}) − {t('youWillGet')} ({formatINR(totalGet)}) ={' '}
+            {isGive ? '-' : ''}
             {formatINR(netBalance)}
-          </span>
+          </p>
         </div>
       </div>
 
@@ -344,8 +354,8 @@ export default function PartyLedgerDetail({
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-medium text-slate-400">
                     <span className="tabular-nums">
-                      {t('balanceShort')}: {formatINR(tx.runningBalance)}{' '}
-                      {tx.runningBalance >= 0 ? 'Get' : 'Give'}
+                      {t('youGot')}: {tx.runningBalance < 0 ? '-' : ''}
+                      {formatINR(tx.runningBalance)}
                     </span>
                     {tx.attachment_url ? (
                       <a
@@ -412,12 +422,12 @@ export default function PartyLedgerDetail({
                 <div>
                   <p className="font-medium text-slate-700">{t('openingBalance')}</p>
                   <p className="mt-0.5 text-[11px] text-slate-400">
-                    {party.opening_type === 'gave' ? t('youWillGet') : t('youWillGive')}
+                    {party.opening_type === 'got' ? t('youWillGet') : t('youWillGive')}
                   </p>
                 </div>
                 <span
                   className={`shrink-0 font-bold tabular-nums ${
-                    party.opening_type === 'gave' ? 'text-emerald-600' : 'text-rose-600'
+                    party.opening_type === 'got' ? 'text-emerald-600' : 'text-rose-600'
                   }`}
                 >
                   {formatINR(party.opening_balance)}

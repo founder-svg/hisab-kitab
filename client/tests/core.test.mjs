@@ -117,25 +117,31 @@ test('multi-customer totals and edit flows compute correctly', () => {
   ledgerService.addTransaction({ business_id: biz.id, party_id: c.id, tx_type: 'got', amount: 300.3 });
 
   let summary = ledgerService.getBusinessSummary(biz.id, null);
-  assert.equal(summary.youWillGet, 600);
-  assert.equal(summary.youWillGive, 300);
-  assert.equal(summary.youGot, 1200.3);
+  // Give: 1000 + 200 + 300.3 = 1500.3 | Get: 400 + 500 + 300.3 = 1200.3
+  // You Got = Give - Get = 300 | Net Balance = 600 + (-300) + 0 = 300
+  assert.equal(summary.youWillGive, 1500.3);
+  assert.equal(summary.youWillGet, 1200.3);
+  assert.equal(summary.youGot, 300);
   assert.equal(summary.netBalance, 300);
+  assert.equal(summary.parties.find((p) => p.id === a.id).balance, 600);
+  assert.equal(summary.parties.find((p) => p.id === b.id).balance, -300);
   assert.equal(summary.parties.find((p) => p.id === c.id).balance, 0);
 
-  // Edit Customer A & first transaction
+  // Edit Customer A & first transaction (1000 -> 1200)
   ledgerService.updateParty(a.id, { name: 'Ramesh Patel', phone: '9999999999' });
   ledgerService.updateTransaction(txA1.id, { amount: 1200, notes: 'corrected' });
   summary = ledgerService.getBusinessSummary(biz.id, null);
-  assert.equal(summary.youWillGet, 800);
+  assert.equal(summary.youWillGive, 1700.3);
+  assert.equal(summary.youWillGet, 1200.3);
+  assert.equal(summary.youGot, 500);
   assert.equal(summary.netBalance, 500);
   assert.equal(summary.parties.find((p) => p.id === a.id).name, 'Ramesh Patel');
 
-  // Switch txA1 from 'gave' to 'got'
+  // Switch txA1 from 'gave' (1200) to 'got' (100)
   ledgerService.updateTransaction(txA1.id, { tx_type: 'got', amount: 100 });
   summary = ledgerService.getBusinessSummary(biz.id, null);
-  assert.equal(summary.youWillGet, 0);
-  assert.equal(summary.youWillGive, 800);
-  assert.equal(summary.youGot, 1300.3);
+  assert.equal(summary.youWillGive, 500.3);
+  assert.equal(summary.youWillGet, 1300.3);
+  assert.equal(summary.youGot, -800);
   assert.equal(summary.netBalance, -800);
 });
