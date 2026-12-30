@@ -17,8 +17,8 @@ const EMPTY_FORM = {
   name: '',
   phone: '',
   party_type: 'customer',
-  opening_balance: '',
-  opening_type: 'gave',
+  initial_gave: '',
+  initial_got: '',
   address: '',
   gstin: '',
   notes: '',
@@ -59,6 +59,13 @@ export default function PartiesModule({
     });
   }, [summary, search, balanceFilter]);
 
+  const previewGave = Math.max(0, roundMoney(form.initial_gave));
+  const previewGot = Math.max(0, roundMoney(form.initial_got));
+  const previewNet = roundMoney(previewGave - previewGot);
+  const previewWillGet = previewNet > 0 ? previewNet : 0;
+  const previewWillGive = previewNet < 0 ? Math.abs(previewNet) : 0;
+  const hasInitialAmounts = previewGave > 0 || previewGot > 0;
+
   const handleOpenAdd = () => {
     setForm({ ...EMPTY_FORM, party_type: 'customer' });
     setShowAddModal(true);
@@ -69,13 +76,18 @@ export default function PartiesModule({
     const cleanName = form.name.trim();
     if (!cleanName) return;
     const created = onAddParty({
-      ...form,
       name: cleanName,
+      phone: form.phone,
       party_type: 'customer',
-      opening_balance: Math.abs(roundMoney(form.opening_balance)),
+      address: form.address,
+      opening_balance: 0,
+      initial_gave: previewGave,
+      initial_got: previewGot,
     });
     setShowAddModal(false);
-    if (created) onSelectParty(created.id);
+    // If initial amounts were entered, stay on the dashboard so the user
+    // immediately sees the updated You Will Get / Give / Got / Net Balance cards.
+    if (created && !hasInitialAmounts) onSelectParty(created.id);
   };
 
   return (
@@ -327,36 +339,72 @@ export default function PartiesModule({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="min-w-0">
-                <label className="block text-xs font-semibold text-slate-600" htmlFor="party-opening">
-                  Opening Balance (₹)
+                <label className="block text-xs font-semibold text-rose-600" htmlFor="party-initial-gave">
+                  You Gave (₹)
                 </label>
                 <input
-                  id="party-opening"
+                  id="party-initial-gave"
                   type="number"
                   inputMode="decimal"
                   min="0"
                   step="0.01"
-                  value={form.opening_balance}
-                  onChange={(e) => setForm({ ...form, opening_balance: e.target.value })}
+                  value={form.initial_gave}
+                  onChange={(e) => setForm({ ...form, initial_gave: e.target.value })}
                   placeholder="0"
-                  className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
+                  className="mt-1 min-h-[48px] w-full rounded-xl border border-rose-200 px-3.5 py-2.5 text-base font-semibold tabular-nums outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100 sm:text-sm"
                 />
               </div>
               <div className="min-w-0">
-                <label className="block text-xs font-semibold text-slate-600" htmlFor="party-opening-type">
-                  Balance Type
+                <label className="block text-xs font-semibold text-emerald-600" htmlFor="party-initial-got">
+                  You Got (₹)
                 </label>
-                <select
-                  id="party-opening-type"
-                  value={form.opening_type}
-                  onChange={(e) => setForm({ ...form, opening_type: e.target.value })}
-                  className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500 sm:text-sm"
-                >
-                  <option value="gave">You Will Get</option>
-                  <option value="got">You Will Give</option>
-                </select>
+                <input
+                  id="party-initial-got"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={form.initial_got}
+                  onChange={(e) => setForm({ ...form, initial_got: e.target.value })}
+                  placeholder="0"
+                  className="mt-1 min-h-[48px] w-full rounded-xl border border-emerald-200 px-3.5 py-2.5 text-base font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 sm:text-sm"
+                />
               </div>
             </div>
+
+            {hasInitialAmounts && (
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div>
+                  <span className="text-slate-500">{t('youWillGet')}</span>
+                  <p className="font-bold tabular-nums text-emerald-600">
+                    {formatINR(previewWillGet)}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-slate-500">{t('youWillGive')}</span>
+                  <p className="font-bold tabular-nums text-rose-600">
+                    {formatINR(previewWillGive)}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-slate-500">{t('youGot')}</span>
+                  <p className="font-bold tabular-nums text-sky-600">
+                    {formatINR(previewGot)}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-slate-500">{t('netBalance')}</span>
+                  <p
+                    className={`font-bold tabular-nums ${
+                      previewNet >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                    }`}
+                  >
+                    {previewNet < 0 ? '-' : ''}
+                    {formatINR(previewNet)}
+                  </p>
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold text-slate-600" htmlFor="party-address">
