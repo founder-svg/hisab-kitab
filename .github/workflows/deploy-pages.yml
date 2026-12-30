@@ -34,6 +34,11 @@ jobs:
           cd client
           npm install --legacy-peer-deps
 
+      - name: Run Unit Tests
+        run: |
+          cd client
+          npm test
+
       - name: Build Hisab Kitab Web & PWA Client
         env:
           # Public defaults baked into the website bundle.

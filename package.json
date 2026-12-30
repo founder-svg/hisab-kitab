@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "cd client && npm run dev",
     "build": "cd client && npm run build && cd .. && node scripts/sync-pages.js",
+    "test": "cd client && npm test",
     "preview": "cd client && npm run preview"
   },
   "repository": {

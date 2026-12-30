@@ -1,0 +1,141 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+// Resolve extensionless relative imports (used by Vite) and stub browser-only config.
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier.startsWith('.')) {
+      if (specifier.endsWith('/cloudConfig')) {
+        return next(
+          'data:text/javascript,export function getSupabaseClient(){return null;} export function getCloudSettings(){return {};} export function isCloudinaryConfigured(){return false;}',
+          context
+        );
+      }
+      if (!specifier.endsWith('.js')) return next(`${specifier}.js`, context);
+    }
+    return next(specifier, context);
+  },
+});
+
+const store = new Map();
+globalThis.window = {
+  localStorage: {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  },
+};
+
+const format = await import('../src/utils/format.js');
+const dbMerge = await import('../src/utils/dbMerge.js');
+const { ledgerService } = await import('../src/services/ledgerService.js');
+
+test('roundMoney avoids floating-point drift and -0', () => {
+  assert.equal(format.roundMoney(100.1 + 200.2 - 300.3), 0);
+  assert.equal(Object.is(format.roundMoney(-0), 0), true);
+  assert.equal(Object.is(format.roundMoney(-0.0001), 0), true);
+  assert.equal(format.roundMoney(12.345), 12.35);
+});
+
+test('formatINR formats Indian rupees consistently', () => {
+  assert.equal(format.formatINR(0), '₹0');
+  assert.equal(format.formatINR(-1250), '₹1,250');
+  assert.equal(format.formatINR(1250.5), '₹1,250.50');
+});
+
+test('buildWhatsAppReminderUrl adapts to positive, negative, and zero balances', () => {
+  const party = { name: 'Ramesh', phone: '9876543210' };
+  const business = { name: 'My Shop', upi_id: 'shop@upi' };
+
+  const pos = decodeURIComponent(format.buildWhatsAppReminderUrl({ party, balance: 500, business }));
+  assert.ok(pos.startsWith('https://wa.me/919876543210?text='));
+  assert.ok(pos.includes('pending balance'));
+  assert.ok(pos.includes('upi://pay') && pos.includes('am=500.00'));
+
+  const neg = decodeURIComponent(format.buildWhatsAppReminderUrl({ party, balance: -250, business }));
+  assert.ok(neg.includes('credit balance'));
+  assert.ok(!neg.includes('upi://pay'));
+
+  const zero = decodeURIComponent(format.buildWhatsAppReminderUrl({ party, balance: 0, business }));
+  assert.ok(zero.includes('completely settled'));
+  assert.ok(!zero.includes('upi://pay'));
+});
+
+test('toCloudDatabase strips data: URLs and mergeDatabases preserves local blobs', () => {
+  const localDb = {
+    businesses: [{ id: 'b1', name: 'Shop', updated_at: '2026-01-01T00:00:00.000Z' }],
+    parties: [{ id: 'p1', name: 'Ramesh', updated_at: '2026-01-01T00:00:00.000Z' }],
+    transactions: [
+      { id: 't1', amount: 100, attachment_url: 'data:image/png;base64,AAAA', updated_at: '2026-01-01T00:00:00.000Z' },
+      { id: 't2', amount: 200, attachment_url: 'https://res.cloudinary.com/demo/r.jpg', updated_at: '2026-01-01T00:00:00.000Z' },
+    ],
+    cashbook: [],
+    bills: [],
+    drive_files: [
+      { id: 'f1', web_view_link: 'data:image/jpeg;base64,BBBB', updated_at: '2026-01-01T00:00:00.000Z' },
+    ],
+    auth: { users: [] },
+  };
+
+  const cloudDb = dbMerge.toCloudDatabase(localDb);
+  assert.equal(cloudDb.transactions[0].attachment_url, '');
+  assert.equal(cloudDb.transactions[0].attachment_local_only, true);
+  assert.equal(cloudDb.transactions[1].attachment_url, 'https://res.cloudinary.com/demo/r.jpg');
+  assert.equal(cloudDb.drive_files[0].web_view_link, '');
+  assert.equal(cloudDb.drive_files[0].local_only, true);
+
+  const remoteNewer = {
+    ...cloudDb,
+    transactions: [
+      { ...cloudDb.transactions[0], notes: 'edited on phone', updated_at: '2026-01-02T00:00:00.000Z' },
+      cloudDb.transactions[1],
+    ],
+  };
+  const merged = dbMerge.mergeDatabases(localDb, remoteNewer);
+  const t1 = merged.data.transactions.find((t) => t.id === 't1');
+  assert.equal(t1.notes, 'edited on phone');
+  assert.equal(t1.attachment_url, 'data:image/png;base64,AAAA');
+  assert.equal(dbMerge.cloudDatabasesEqual(localDb, cloudDb), true);
+});
+
+test('multi-customer totals and edit flows compute correctly', () => {
+  store.clear();
+  const biz = ledgerService.getActiveBusiness();
+
+  const a = ledgerService.addParty({ name: 'Ramesh', opening_balance: 0 });
+  const txA1 = ledgerService.addTransaction({ business_id: biz.id, party_id: a.id, tx_type: 'gave', amount: 1000, payment_mode: 'Opening' });
+  ledgerService.addTransaction({ business_id: biz.id, party_id: a.id, tx_type: 'got', amount: 400, payment_mode: 'Opening' });
+
+  const b = ledgerService.addParty({ name: 'Suresh', opening_balance: 0 });
+  ledgerService.addTransaction({ business_id: biz.id, party_id: b.id, tx_type: 'gave', amount: 200 });
+  ledgerService.addTransaction({ business_id: biz.id, party_id: b.id, tx_type: 'got', amount: 500 });
+
+  const c = ledgerService.addParty({ name: 'Mahesh', opening_balance: 0 });
+  ledgerService.addTransaction({ business_id: biz.id, party_id: c.id, tx_type: 'gave', amount: 100.1 });
+  ledgerService.addTransaction({ business_id: biz.id, party_id: c.id, tx_type: 'gave', amount: 200.2 });
+  ledgerService.addTransaction({ business_id: biz.id, party_id: c.id, tx_type: 'got', amount: 300.3 });
+
+  let summary = ledgerService.getBusinessSummary(biz.id, null);
+  assert.equal(summary.youWillGet, 600);
+  assert.equal(summary.youWillGive, 300);
+  assert.equal(summary.youGot, 1200.3);
+  assert.equal(summary.netBalance, 300);
+  assert.equal(summary.parties.find((p) => p.id === c.id).balance, 0);
+
+  // Edit Customer A & first transaction
+  ledgerService.updateParty(a.id, { name: 'Ramesh Patel', phone: '9999999999' });
+  ledgerService.updateTransaction(txA1.id, { amount: 1200, notes: 'corrected' });
+  summary = ledgerService.getBusinessSummary(biz.id, null);
+  assert.equal(summary.youWillGet, 800);
+  assert.equal(summary.netBalance, 500);
+  assert.equal(summary.parties.find((p) => p.id === a.id).name, 'Ramesh Patel');
+
+  // Switch txA1 from 'gave' to 'got'
+  ledgerService.updateTransaction(txA1.id, { tx_type: 'got', amount: 100 });
+  summary = ledgerService.getBusinessSummary(biz.id, null);
+  assert.equal(summary.youWillGet, 0);
+  assert.equal(summary.youWillGive, 800);
+  assert.equal(summary.youGot, 1300.3);
+  assert.equal(summary.netBalance, -800);
+});

@@ -6,6 +6,7 @@ import {
   Phone,
   MessageCircle,
   Printer,
+  Pencil,
   Trash2,
   Paperclip,
   X,
@@ -31,12 +32,15 @@ export default function PartyLedgerDetail({
   business,
   t,
   onBack,
+  onUpdateParty,
   onAddTransaction,
+  onUpdateTransaction,
   onDeleteTransaction,
   onDeleteParty,
   onNotify,
 }) {
   const [entryModal, setEntryModal] = useState(null); // 'gave' | 'got' | null
+  const [editingTx, setEditingTx] = useState(null);
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
   const [billNumber, setBillNumber] = useState('');
@@ -44,6 +48,9 @@ export default function PartyLedgerDetail({
   const [txDate, setTxDate] = useState(() => toLocalDateTimeInput());
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
+
+  const [showEditParty, setShowEditParty] = useState(false);
+  const [partyForm, setPartyForm] = useState({ name: '', phone: '', address: '' });
 
   // Calculate running balance chronologically (oldest -> newest), then display newest first
   const { netBalance, rows } = useMemo(() => {
@@ -69,6 +76,7 @@ export default function PartyLedgerDetail({
   }, [party, transactions]);
 
   const openModal = (type) => {
+    setEditingTx(null);
     setEntryModal(type);
     setAmount('');
     setNotes('');
@@ -78,15 +86,53 @@ export default function PartyLedgerDetail({
     setFile(null);
   };
 
+  const openEditTxModal = (tx) => {
+    setEditingTx(tx);
+    setEntryModal(tx.tx_type === 'got' ? 'got' : 'gave');
+    setAmount(String(tx.amount ?? ''));
+    setNotes(tx.notes || '');
+    setBillNumber(tx.bill_number || '');
+    setPaymentMode(tx.payment_mode || 'Cash');
+    setTxDate(toLocalDateTimeInput(tx.tx_date || new Date()));
+    setFile(null);
+  };
+
+  const closeEntryModal = () => {
+    setEntryModal(null);
+    setEditingTx(null);
+  };
+
+  const openEditPartyModal = () => {
+    setPartyForm({
+      name: party.name || '',
+      phone: party.phone || '',
+      address: party.address || '',
+    });
+    setShowEditParty(true);
+  };
+
+  const handleSaveParty = (e) => {
+    e.preventDefault();
+    const cleanName = partyForm.name.trim();
+    if (!cleanName) return;
+    onUpdateParty?.(party.id, {
+      name: cleanName,
+      phone: partyForm.phone.trim(),
+      address: partyForm.address.trim(),
+    });
+    setShowEditParty(false);
+    onNotify?.(t('customerUpdated'), 'success');
+  };
+
   const handleSaveEntry = async (e) => {
     e.preventDefault();
     const num = roundMoney(amount);
     if (!num || num <= 0 || uploading) return;
 
     setUploading(true);
-    let attachmentUrl = '';
-    let attachmentPublicId = '';
-    let attachmentLocalOnly = false;
+    let attachmentUrl = editingTx?.attachment_url || '';
+    let attachmentPublicId = editingTx?.attachment_public_id || '';
+    let attachmentLocalOnly = Boolean(editingTx?.attachment_local_only);
     let uploadWarning = '';
 
     if (file) {
@@ -107,8 +153,7 @@ export default function PartyLedgerDetail({
       }
     }
 
-    onAddTransaction({
-      party_id: party.id,
+    const payload = {
       tx_type: entryModal,
       amount: num,
       payment_mode: paymentMode,
@@ -118,12 +163,23 @@ export default function PartyLedgerDetail({
       attachment_url: attachmentUrl,
       attachment_public_id: attachmentPublicId,
       attachment_local_only: attachmentLocalOnly,
-    });
+    };
+
+    if (editingTx) {
+      onUpdateTransaction?.(editingTx.id, payload);
+    } else {
+      onAddTransaction({
+        party_id: party.id,
+        ...payload,
+      });
+    }
 
     setUploading(false);
-    setEntryModal(null);
+    closeEntryModal();
     if (uploadWarning) {
       onNotify?.(uploadWarning, 'error');
+    } else if (editingTx) {
+      onNotify?.(t('entryUpdated'), 'success');
     } else {
       onNotify?.(
         `Saved ${entryModal === 'gave' ? 'You Gave' : 'You Got'} ${formatINR(num)}`,
@@ -151,21 +207,30 @@ export default function PartyLedgerDetail({
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-base font-bold text-slate-900 sm:text-lg">{party.name}</h2>
             <p className="truncate text-xs text-slate-500">
-              {party.phone || 'No phone'}
+              {party.phone || t('noPhone')}
               {party.address ? ` • ${party.address}` : ''}
             </p>
           </div>
           <button
             type="button"
+            onClick={openEditPartyModal}
+            className="no-print flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 active:bg-slate-50 sm:hover:bg-slate-50"
+            title={t('editCustomer')}
+            aria-label={t('editCustomer')}
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
             onClick={() => {
-              if (window.confirm(`Archive "${party.name}"?`)) {
+              if (window.confirm(`${t('confirmArchiveCustomer')} (${party.name})`)) {
                 onDeleteParty(party.id);
                 onBack();
               }
             }}
             className="no-print flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-200 text-rose-600 active:bg-rose-50 sm:hover:bg-rose-50"
-            title="Archive party"
-            aria-label="Archive party"
+            title="Archive customer"
+            aria-label="Archive customer"
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -251,14 +316,13 @@ export default function PartyLedgerDetail({
             {t('entries')}
           </span>
           <span className="text-[11px] font-semibold text-slate-400">
-            {rows.length} {rows.length === 1 ? 'entry' : 'entries'}
+            {rows.length} {rows.length === 1 ? t('entrySingular') : t('entryPlural')}
           </span>
         </div>
 
         {rows.length === 0 && !party.opening_balance ? (
           <div className="px-4 py-12 text-center text-sm text-slate-500">
-            No transactions yet. Tap <strong>YOU GAVE ₹</strong> or <strong>YOU GOT ₹</strong>{' '}
-            below.
+            {t('noTransactionsYet')}
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">
@@ -280,7 +344,7 @@ export default function PartyLedgerDetail({
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-medium text-slate-400">
                     <span className="tabular-nums">
-                      Bal: {formatINR(tx.runningBalance)}{' '}
+                      {t('balanceShort')}: {formatINR(tx.runningBalance)}{' '}
                       {tx.runningBalance >= 0 ? 'Get' : 'Give'}
                     </span>
                     {tx.attachment_url ? (
@@ -305,15 +369,23 @@ export default function PartyLedgerDetail({
                     ) : null}
                     <button
                       type="button"
+                      onClick={() => openEditTxModal(tx)}
+                      className="no-print inline-flex items-center gap-1 py-0.5 text-slate-400 active:text-brand-600 sm:hover:text-brand-600"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      {t('edit')}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
-                        if (window.confirm('Delete this entry?')) {
+                        if (window.confirm(t('confirmDeleteEntry'))) {
                           onDeleteTransaction(tx.id);
                         }
                       }}
                       className="no-print inline-flex items-center gap-1 py-0.5 text-slate-400 active:text-rose-600"
                     >
                       <Trash2 className="h-3 w-3" />
-                      Delete
+                      {t('delete')}
                     </button>
                   </div>
                 </div>
@@ -338,7 +410,7 @@ export default function PartyLedgerDetail({
             {party.opening_balance > 0 && (
               <li className="flex items-center justify-between gap-3 bg-slate-50/60 px-3.5 py-3 text-xs text-slate-600 sm:px-4">
                 <div>
-                  <p className="font-medium text-slate-700">Opening Balance</p>
+                  <p className="font-medium text-slate-700">{t('openingBalance')}</p>
                   <p className="mt-0.5 text-[11px] text-slate-400">
                     {party.opening_type === 'gave' ? t('youWillGet') : t('youWillGive')}
                   </p>
@@ -378,22 +450,24 @@ export default function PartyLedgerDetail({
         </div>
       </div>
 
-      {/* Add Transaction Modal */}
+      {/* Add / Edit Transaction Modal */}
       {entryModal && (
-        <BottomSheet onClose={() => setEntryModal(null)} className="sm:max-w-md">
+        <BottomSheet onClose={closeEntryModal} className="sm:max-w-md">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <h3
               className={`min-w-0 truncate text-base font-bold ${
                 entryModal === 'gave' ? 'text-rose-600' : 'text-emerald-600'
               }`}
             >
-              {entryModal === 'gave'
-                ? `You Gave ₹ to ${party.name}`
-                : `You Got ₹ from ${party.name}`}
+              {editingTx
+                ? `${t('editEntry')} — ${party.name}`
+                : entryModal === 'gave'
+                ? `${t('youGaveCol')} ₹ → ${party.name}`
+                : `${t('youGotCol')} ₹ ← ${party.name}`}
             </h3>
             <button
               type="button"
-              onClick={() => setEntryModal(null)}
+              onClick={closeEntryModal}
               aria-label="Close"
               className="-mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 active:bg-slate-100"
             >
@@ -402,9 +476,36 @@ export default function PartyLedgerDetail({
           </div>
 
           <form onSubmit={handleSaveEntry} className="mt-4 space-y-3.5">
+            {editingTx && (
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => setEntryModal('gave')}
+                  className={`min-h-[40px] rounded-lg text-xs font-bold transition ${
+                    entryModal === 'gave'
+                      ? 'bg-rose-600 text-white shadow-sm'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  {t('youGaveBtn')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryModal('got')}
+                  className={`min-h-[40px] rounded-lg text-xs font-bold transition ${
+                    entryModal === 'got'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  {t('youGotBtn')}
+                </button>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-slate-600" htmlFor="tx-amount">
-                Amount (₹) *
+                {t('amountLabel')}
               </label>
               <input
                 id="tx-amount"
@@ -425,7 +526,7 @@ export default function PartyLedgerDetail({
             <div className="grid grid-cols-2 gap-3">
               <div className="min-w-0">
                 <label className="block text-xs font-semibold text-slate-600" htmlFor="tx-mode">
-                  Payment Mode
+                  {t('paymentModeLabel')}
                 </label>
                 <select
                   id="tx-mode"
@@ -438,11 +539,12 @@ export default function PartyLedgerDetail({
                   <option value="Bank Transfer">Bank Transfer</option>
                   <option value="Cheque">Cheque</option>
                   <option value="Card">Card</option>
+                  <option value="Opening">Opening</option>
                 </select>
               </div>
               <div className="min-w-0">
                 <label className="block text-xs font-semibold text-slate-600" htmlFor="tx-bill">
-                  Bill / Ref No.
+                  {t('billRefLabel')}
                 </label>
                 <input
                   id="tx-bill"
@@ -460,7 +562,7 @@ export default function PartyLedgerDetail({
                 className="flex items-center gap-1 text-xs font-semibold text-slate-600"
                 htmlFor="tx-date"
               >
-                <Calendar className="h-3.5 w-3.5" /> Date &amp; Time
+                <Calendar className="h-3.5 w-3.5" /> {t('dateTimeLabel')}
               </label>
               <input
                 id="tx-date"
@@ -473,7 +575,7 @@ export default function PartyLedgerDetail({
 
             <div>
               <label className="block text-xs font-semibold text-slate-600" htmlFor="tx-notes">
-                Notes / Details
+                {t('notesLabel')}
               </label>
               <input
                 id="tx-notes"
@@ -487,11 +589,11 @@ export default function PartyLedgerDetail({
 
             <div>
               <label className="block text-xs font-semibold text-slate-600">
-                Attach Bill / Receipt (Cloudinary Drive)
+                {t('attachReceiptLabel')}
               </label>
               <label className="mt-1 flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 active:bg-slate-100">
                 <Upload className="h-4 w-4 shrink-0 text-brand-600" />
-                <span className="truncate">{file ? file.name : 'Choose Photo or PDF'}</span>
+                <span className="truncate">{file ? file.name : t('chooseFile')}</span>
                 <input
                   type="file"
                   accept="image/*,.pdf"
@@ -510,8 +612,82 @@ export default function PartyLedgerDetail({
                   : 'bg-emerald-600 active:bg-emerald-700 sm:hover:bg-emerald-700'
               }`}
             >
-              {uploading ? 'Uploading & Saving...' : 'Save Entry'}
+              {uploading ? t('savingEntry') : editingTx ? t('saveChanges') : t('saveEntry')}
             </button>
+          </form>
+        </BottomSheet>
+      )}
+
+      {/* Edit Customer Modal */}
+      {showEditParty && (
+        <BottomSheet onClose={() => setShowEditParty(false)} className="sm:max-w-md">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 className="text-base font-bold text-slate-900">{t('editCustomer')}</h3>
+            <button
+              type="button"
+              onClick={() => setShowEditParty(false)}
+              aria-label="Close"
+              className="-mr-1 flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 active:bg-slate-100"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <form onSubmit={handleSaveParty} className="mt-4 space-y-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600" htmlFor="edit-party-name">
+                {t('customerNameLabel')}
+              </label>
+              <input
+                id="edit-party-name"
+                type="text"
+                required
+                autoComplete="off"
+                value={partyForm.name}
+                onChange={(e) => setPartyForm({ ...partyForm, name: e.target.value })}
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600" htmlFor="edit-party-phone">
+                {t('mobileNumberLabel')}
+              </label>
+              <input
+                id="edit-party-phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={partyForm.phone}
+                onChange={(e) => setPartyForm({ ...partyForm, phone: e.target.value })}
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600" htmlFor="edit-party-address">
+                {t('addressLabel')}
+              </label>
+              <input
+                id="edit-party-address"
+                type="text"
+                value={partyForm.address}
+                onChange={(e) => setPartyForm({ ...partyForm, address: e.target.value })}
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 sm:text-sm"
+              />
+            </div>
+            <div className="flex gap-2 pb-1 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowEditParty(false)}
+                className="min-h-[48px] flex-1 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 active:bg-slate-50"
+              >
+                {t('cancel')}
+              </button>
+              <button
+                type="submit"
+                className="min-h-[48px] flex-1 rounded-xl bg-brand-600 text-sm font-bold text-white active:bg-brand-700"
+              >
+                {t('saveChanges')}
+              </button>
+            </div>
           </form>
         </BottomSheet>
       )}

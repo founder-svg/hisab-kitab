@@ -234,6 +234,30 @@ export const ledgerService = {
     return tx;
   },
 
+  updateTransaction(id, patch) {
+    const now = new Date().toISOString();
+    const all = readList(STORAGE_KEYS.transactions, []).map((t) => {
+      if (t.id !== id) return t;
+      const next = {
+        ...t,
+        ...patch,
+        tx_type: (patch.tx_type ?? t.tx_type) === 'got' ? 'got' : 'gave',
+        amount:
+          patch.amount !== undefined
+            ? Math.abs(roundMoney(patch.amount))
+            : Math.abs(roundMoney(t.amount)),
+        notes: patch.notes !== undefined ? String(patch.notes).trim() : t.notes,
+        bill_number:
+          patch.bill_number !== undefined ? String(patch.bill_number).trim() : t.bill_number,
+        updated_at: now,
+      };
+      return next;
+    });
+    writeList(STORAGE_KEYS.transactions, all);
+    emitChange('transaction');
+    return all.find((t) => t.id === id);
+  },
+
   deleteTransaction(id) {
     const all = readList(STORAGE_KEYS.transactions, []).map((t) =>
       t.id === id ? { ...t, is_deleted: true, updated_at: new Date().toISOString() } : t

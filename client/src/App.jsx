@@ -357,8 +357,16 @@ export default function App() {
               business={activeBusiness}
               t={t}
               onBack={() => setSelectedPartyId(null)}
+              onUpdateParty={(id, patch) => {
+                ledgerService.updateParty(id, patch);
+                refresh();
+              }}
               onAddTransaction={(tx) => {
                 ledgerService.addTransaction(tx);
+                refresh();
+              }}
+              onUpdateTransaction={(id, patch) => {
+                ledgerService.updateTransaction(id, patch);
                 refresh();
               }}
               onDeleteTransaction={(id) => {

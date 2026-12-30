@@ -292,7 +292,7 @@ export default function PartiesModule({
         <BottomSheet onClose={() => setShowAddModal(false)} className="sm:max-w-md">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 className="text-base font-bold text-slate-900">
-              Add New Customer
+              {t('addCustomer')}
             </h3>
             <button
               type="button"
@@ -307,7 +307,7 @@ export default function PartiesModule({
           <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
             <div>
               <label className="block text-xs font-semibold text-slate-600" htmlFor="party-name">
-                Party Name *
+                {t('customerNameLabel')}
               </label>
               <input
                 id="party-name"
@@ -323,7 +323,7 @@ export default function PartiesModule({
 
             <div>
               <label className="block text-xs font-semibold text-slate-600" htmlFor="party-phone">
-                Mobile Number
+                {t('mobileNumberLabel')}
               </label>
               <input
                 id="party-phone"
@@ -408,7 +408,7 @@ export default function PartiesModule({
 
             <div>
               <label className="block text-xs font-semibold text-slate-600" htmlFor="party-address">
-                Address / GSTIN (Optional)
+                {t('addressLabel')}
               </label>
               <input
                 id="party-address"
@@ -426,13 +426,13 @@ export default function PartiesModule({
                 onClick={() => setShowAddModal(false)}
                 className="min-h-[48px] flex-1 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 active:bg-slate-50"
               >
-                Cancel
+                {t('cancel')}
               </button>
               <button
                 type="submit"
                 className="min-h-[48px] flex-1 rounded-xl bg-brand-600 text-sm font-bold text-white active:bg-brand-700"
               >
-                Save Customer
+                {t('saveCustomer')}
               </button>
             </div>
           </form>
