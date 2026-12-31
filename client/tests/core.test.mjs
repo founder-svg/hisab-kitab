@@ -226,3 +226,34 @@ test('accounts A and B have completely isolated databases and backups', async ()
   assert.equal(sumA2.netBalance, 900);
   assert.equal(ledgerService.exportFullDatabase().parties.length, 1);
 });
+
+test('rename and delete Khata books safely with tombstone sync', () => {
+  store.clear();
+  ledgerService.setActiveOwner('khata-test-owner');
+  const first = ledgerService.getActiveBusiness();
+  const second = ledgerService.saveBusiness({ name: 'sharma general store' });
+
+  assert.equal(ledgerService.getBusinesses().length, 2);
+  assert.equal(ledgerService.getActiveBusinessId(), second.id);
+
+  // Rename active khata
+  ledgerService.saveBusiness({ id: second.id, name: 'Sharma Super Mart' });
+  assert.equal(ledgerService.getActiveBusiness().name, 'Sharma Super Mart');
+
+  // Add a customer in second khata, then delete the active khata
+  ledgerService.addParty({ business_id: second.id, name: 'Temp Customer', opening_balance: 0 });
+  const delRes = ledgerService.deleteBusiness(second.id);
+  assert.equal(delRes.ok, true);
+  assert.equal(ledgerService.getBusinesses().length, 1);
+  assert.equal(ledgerService.getActiveBusinessId(), first.id);
+
+  // Cannot delete the last remaining khata
+  const blocked = ledgerService.deleteBusiness(first.id);
+  assert.equal(blocked.ok, false);
+  assert.equal(ledgerService.getBusinesses().length, 1);
+
+  // Soft-deleted tombstone is retained in export so cloud sync propagates deletion
+  const exported = ledgerService.exportFullDatabase();
+  const deletedBiz = exported.businesses.find((b) => b.id === second.id);
+  assert.equal(deletedBiz.is_deleted, true);
+});

@@ -409,11 +409,21 @@ export default function App() {
       {showSettings && (
         <CloudSettingsModal
           business={activeBusiness}
+          businesses={businesses}
           t={t}
           user={user}
           onSaveBusiness={(bizData) => {
             ledgerService.saveBusiness(bizData);
             refresh();
+          }}
+          onDeleteBusiness={(id) => {
+            const res = ledgerService.deleteBusiness(id);
+            if (res.ok) {
+              setSelectedPartyId(null);
+              refresh();
+              notify(`Deleted "${res.deletedName}"`, 'info');
+            }
+            return res;
           }}
           onDatabaseRestored={refresh}
           onLogout={handleLogout}

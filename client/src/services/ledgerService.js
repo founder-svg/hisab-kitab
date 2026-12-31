@@ -96,8 +96,9 @@ function writeList(field, value) {
 }
 
 function ensureDefaultBusiness() {
-  let businesses = readList('businesses', []);
-  if (businesses.length === 0) {
+  const all = readList('businesses', []);
+  const active = all.filter((b) => !b.is_deleted);
+  if (active.length === 0) {
     const now = new Date().toISOString();
     const def = {
       id: uid('biz'),
@@ -110,14 +111,16 @@ function ensureDefaultBusiness() {
       gstin: '',
       address: '',
       currency: 'INR',
+      is_deleted: false,
       created_at: now,
       updated_at: now,
     };
-    businesses = [def];
-    writeList('businesses', businesses);
+    const next = [...all, def];
+    writeList('businesses', next);
     storage.setItem(storageKey('activeBusinessId'), def.id);
+    return [def];
   }
-  return businesses;
+  return active;
 }
 
 export const ledgerService = {
@@ -157,12 +160,21 @@ export const ledgerService = {
   },
 
   saveBusiness(businessData) {
-    const businesses = ensureDefaultBusiness();
+    ensureDefaultBusiness();
+    const all = readList('businesses', []);
     const now = new Date().toISOString();
     if (businessData.id) {
-      const updated = businesses.map((b) =>
+      const updated = all.map((b) =>
         b.id === businessData.id
-          ? { ...b, ...businessData, owner_key: activeOwnerKey || b.owner_key || '', updated_at: now }
+          ? {
+              ...b,
+              ...businessData,
+              ...(businessData.name
+                ? { slug: String(businessData.name).toLowerCase().replace(/[^a-z0-9]+/g, '-') }
+                : {}),
+              owner_key: activeOwnerKey || b.owner_key || '',
+              updated_at: now,
+            }
           : b
       );
       writeList('businesses', updated);
@@ -174,15 +186,70 @@ export const ledgerService = {
       owner_key: activeOwnerKey || '',
       slug: (businessData.name || 'business').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       currency: 'INR',
+      is_deleted: false,
       created_at: now,
       updated_at: now,
       ...businessData,
     };
-    businesses.push(created);
-    writeList('businesses', businesses);
+    all.push(created);
+    writeList('businesses', all);
     storage.setItem(storageKey('activeBusinessId'), created.id);
     emitChange('business');
     return created;
+  },
+
+  deleteBusiness(id) {
+    const active = ensureDefaultBusiness();
+    if (active.length <= 1) {
+      return { ok: false, error: 'Keep at least one Khata book.' };
+    }
+    const target = active.find((b) => b.id === id);
+    if (!target) {
+      return { ok: false, error: 'Khata book not found.' };
+    }
+
+    const now = new Date().toISOString();
+    const allBusinesses = readList('businesses', []).map((b) =>
+      b.id === id ? { ...b, is_deleted: true, updated_at: now } : b
+    );
+    writeList('businesses', allBusinesses);
+
+    // Soft-delete linked records so they don't linger or reappear during cloud sync.
+    writeList(
+      'parties',
+      readList('parties', []).map((p) =>
+        p.business_id === id && !p.is_archived ? { ...p, is_archived: true, updated_at: now } : p
+      )
+    );
+    writeList(
+      'transactions',
+      readList('transactions', []).map((t) =>
+        t.business_id === id && !t.is_deleted ? { ...t, is_deleted: true, updated_at: now } : t
+      )
+    );
+    writeList(
+      'cashbook',
+      readList('cashbook', []).map((c) =>
+        c.business_id === id && !c.is_deleted ? { ...c, is_deleted: true, updated_at: now } : c
+      )
+    );
+    writeList(
+      'bills',
+      readList('bills', []).map((b) =>
+        b.business_id === id && !b.is_deleted ? { ...b, is_deleted: true, updated_at: now } : b
+      )
+    );
+
+    const remaining = allBusinesses.filter((b) => !b.is_deleted);
+    const activeKey = storageKey('activeBusinessId');
+    let nextActiveId = storage.getItem(activeKey);
+    if (nextActiveId === id || !remaining.some((b) => b.id === nextActiveId)) {
+      nextActiveId = remaining[0]?.id || '';
+      if (nextActiveId) storage.setItem(activeKey, nextActiveId);
+    }
+
+    emitChange('business');
+    return { ok: true, deletedName: target.name, nextActiveId };
   },
 
   // --- Parties (Customers) ---

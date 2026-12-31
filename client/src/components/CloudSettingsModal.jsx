@@ -1,13 +1,17 @@
 import React, { useRef, useState } from 'react';
 import {
+  BookOpen,
+  Check,
   ChevronDown,
   Database,
   Download,
   FileDown,
   LockKeyhole,
   LogOut,
+  Pencil,
   RotateCcw,
   Settings,
+  Trash2,
   User,
   X,
 } from 'lucide-react';
@@ -30,15 +34,21 @@ function translateAuthError(err, t) {
 
 export default function CloudSettingsModal({
   business,
+  businesses = [],
   t,
   user,
   onSaveBusiness,
+  onDeleteBusiness,
   onDatabaseRestored,
   onLogout,
   onClose,
   onNotify,
 }) {
-  const [bizName, setBizName] = useState(business?.name || 'My Business Khata');
+  const [editingKhataId, setEditingKhataId] = useState(null);
+  const [editingKhataName, setEditingKhataName] = useState('');
+
+  const khataList = businesses.length > 0 ? businesses : business ? [business] : [];
+  const canDeleteKhata = khataList.length > 1;
 
   // Account / change password
   const [showChangePw, setShowChangePw] = useState(false);
@@ -51,13 +61,47 @@ export default function CloudSettingsModal({
   const restoreInputRef = useRef(null);
 
   const handleSaveAll = () => {
-    onSaveBusiness({
-      id: business?.id,
-      name: (bizName || '').trim() || 'My Business Khata',
-    });
+    if (editingKhataId && editingKhataName.trim()) {
+      onSaveBusiness({
+        id: editingKhataId,
+        name: editingKhataName.trim(),
+      });
+      setEditingKhataId(null);
+    }
     syncService.onSettingsChanged();
     onNotify?.('Settings saved!', 'success');
     onClose();
+  };
+
+  const handleStartRename = (k) => {
+    setEditingKhataId(k.id);
+    setEditingKhataName(k.name || '');
+  };
+
+  const handleConfirmRename = (id) => {
+    const clean = editingKhataName.trim();
+    if (!clean) return;
+    onSaveBusiness({ id, name: clean });
+    setEditingKhataId(null);
+    setEditingKhataName('');
+    onNotify?.(`Renamed to "${clean}"`, 'success');
+  };
+
+  const handleDeleteKhataClick = (k) => {
+    if (!canDeleteKhata) {
+      onNotify?.('Keep at least one Khata book.', 'error');
+      return;
+    }
+    const ok = window.confirm(
+      `Delete "${k.name}" and all its customers & entries? This cannot be undone.`
+    );
+    if (!ok) return;
+    const res = onDeleteBusiness?.(k.id);
+    if (res && !res.ok) {
+      onNotify?.(res.error || 'Could not delete Khata book.', 'error');
+    } else if (editingKhataId === k.id) {
+      setEditingKhataId(null);
+    }
   };
 
   const handleChangePassword = async (e) => {
@@ -251,20 +295,107 @@ export default function CloudSettingsModal({
           )}
         </div>
 
-        {/* Business Name */}
+        {/* Manage Khata Books (Rename / Delete) */}
         <div className="space-y-2.5 rounded-xl border border-slate-200 p-3.5">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            {t('businessProfile')}
-          </h4>
-          <input
-            type="text"
-            placeholder="Business Name"
-            aria-label="Business Name"
-            autoComplete="off"
-            value={bizName}
-            onChange={(e) => setBizName(e.target.value)}
-            className={inputClass}
-          />
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
+              <BookOpen className="h-4 w-4 text-brand-600" /> Manage Khata Books
+            </h4>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-600">
+              {khataList.length}
+            </span>
+          </div>
+
+          <ul className="space-y-2">
+            {khataList.map((k) => {
+              const isActive = k.id === business?.id;
+              const isEditing = editingKhataId === k.id;
+              return (
+                <li
+                  key={k.id}
+                  className={`rounded-xl border px-3 py-2.5 ${
+                    isActive ? 'border-brand-200 bg-brand-50/40' : 'border-slate-200 bg-slate-50/60'
+                  }`}
+                >
+                  {isEditing ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        autoFocus
+                        value={editingKhataName}
+                        onChange={(e) => setEditingKhataName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleConfirmRename(k.id);
+                          } else if (e.key === 'Escape') {
+                            setEditingKhataId(null);
+                          }
+                        }}
+                        aria-label="Khata name"
+                        className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-brand-300 bg-white px-2.5 py-1.5 text-sm font-semibold outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmRename(k.id)}
+                        aria-label="Save name"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white active:bg-brand-700"
+                      >
+                        <Check className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingKhataId(null)}
+                        aria-label="Cancel rename"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 active:bg-slate-100"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-sm font-bold text-slate-900">{k.name}</p>
+                          {isActive && (
+                            <span className="shrink-0 rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-bold uppercase text-brand-700">
+                              Active
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleStartRename(k)}
+                          title="Rename Khata"
+                          aria-label={`Rename ${k.name}`}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 active:bg-slate-100 sm:hover:text-brand-600"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteKhataClick(k)}
+                          disabled={!canDeleteKhata}
+                          title={canDeleteKhata ? 'Delete Khata' : 'Keep at least one Khata book'}
+                          aria-label={`Delete ${k.name}`}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-600 active:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {!canDeleteKhata && (
+            <p className="text-[11px] text-slate-400">
+              Keep at least one Khata book. Create another Khata to delete this one.
+            </p>
+          )}
         </div>
 
         {/* Backup & Restore */}
