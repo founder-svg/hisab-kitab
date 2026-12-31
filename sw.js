@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hisab-kitab-v15';
+const CACHE_NAME = 'hisab-kitab-v16';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {

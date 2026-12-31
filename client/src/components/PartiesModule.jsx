@@ -326,7 +326,7 @@ export default function PartiesModule({
               </div>
               <div className="min-w-0">
                 <label className="block text-xs font-semibold text-sky-600" htmlFor="party-initial-received">
-                  Received (₹)
+                  {t('youGot')} (₹)
                 </label>
                 <input
                   id="party-initial-received"
