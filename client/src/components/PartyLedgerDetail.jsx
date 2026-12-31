@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowDownLeft,
   ArrowUpRight,
+  CheckCircle2,
   Pencil,
   Trash2,
   Paperclip,
@@ -49,29 +50,37 @@ export default function PartyLedgerDetail({
   const [partyForm, setPartyForm] = useState({ name: '' });
 
   // Calculate running balance chronologically (oldest -> newest), then display newest first
-  const { netBalance, totalGive, totalGet, rows } = useMemo(() => {
+  // Net Balance = You Will Give − You Will Get − You Got
+  const { netBalance, totalGive, totalGet, totalReceived, rows } = useMemo(() => {
     const asc = [...transactions].sort((a, b) => dateSortValue(a.tx_date) - dateSortValue(b.tx_date));
     let give = party.opening_balance > 0 && party.opening_type !== 'got' ? Number(party.opening_balance) : 0;
     let get = party.opening_balance > 0 && party.opening_type === 'got' ? Number(party.opening_balance) : 0;
-    let running = roundMoney(give - get);
+    let received = 0;
+    let running = roundMoney(give - get - received);
 
     const computed = asc.map((tx) => {
       const amt = Number(tx.amount) || 0;
       if (tx.tx_type === 'gave') give += amt;
+      else if (tx.tx_type === 'received') received += amt;
       else get += amt;
-      running = roundMoney(give - get);
+      running = roundMoney(give - get - received);
       return { ...tx, runningBalance: running };
     });
 
     const roundedGive = roundMoney(give);
     const roundedGet = roundMoney(get);
+    const roundedReceived = roundMoney(received);
     return {
       totalGive: roundedGive,
       totalGet: roundedGet,
-      netBalance: roundMoney(roundedGive - roundedGet),
+      totalReceived: roundedReceived,
+      netBalance: roundMoney(roundedGive - roundedGet - roundedReceived),
       rows: computed.reverse(),
     };
   }, [party, transactions]);
+
+  const txTypeLabel = (type) =>
+    type === 'gave' ? t('youGaveCol') : type === 'received' ? t('youGot') : t('youGotCol');
 
   const openModal = (type) => {
     setEditingTx(null);
@@ -86,7 +95,8 @@ export default function PartyLedgerDetail({
 
   const openEditTxModal = (tx) => {
     setEditingTx(tx);
-    setEntryModal(tx.tx_type === 'got' ? 'got' : 'gave');
+    const validType = ['gave', 'got', 'received'].includes(tx.tx_type) ? tx.tx_type : 'gave';
+    setEntryModal(validType);
     setAmount(String(tx.amount ?? ''));
     setNotes(tx.notes || '');
     setBillNumber(tx.bill_number || '');
@@ -131,7 +141,7 @@ export default function PartyLedgerDetail({
         category: 'Receipts',
         entityType: 'ledger',
         entityId: party.id,
-        title: `${party.name} - ${entryModal === 'gave' ? 'You Will Give' : 'You Will Get'} ₹${num}`,
+        title: `${party.name} - ${txTypeLabel(entryModal)} ₹${num}`,
       });
       if (res.error) {
         uploadWarning = res.error;
@@ -171,10 +181,7 @@ export default function PartyLedgerDetail({
     } else if (editingTx) {
       onNotify?.(t('entryUpdated'), 'success');
     } else {
-      onNotify?.(
-        `Saved ${entryModal === 'gave' ? 'You Will Give' : 'You Will Get'} ${formatINR(num)}`,
-        'success'
-      );
+      onNotify?.(`Saved ${txTypeLabel(entryModal)} ${formatINR(num)}`, 'success');
     }
   };
 
@@ -222,11 +229,11 @@ export default function PartyLedgerDetail({
           </button>
         </div>
 
-        {/* Tally Banner: You Will Give − You Will Get = You Got */}
+        {/* Tally Banner: You Will Give − You Will Get − You Got = Net Balance */}
         <div
           className={`mt-3 rounded-xl px-3.5 py-3 ${
             isGet
-              ? 'bg-sky-50 text-sky-900'
+              ? 'bg-emerald-50 text-emerald-900'
               : isGive
               ? 'bg-rose-50 text-rose-900'
               : 'bg-slate-100 text-slate-700'
@@ -234,7 +241,7 @@ export default function PartyLedgerDetail({
         >
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <span className="text-xs font-semibold sm:text-sm">
-              {isGet || isGive ? t('youGot') : t('settled')}
+              {isGet || isGive ? t('netBalance') : t('settled')}
             </span>
             <span className="text-lg font-extrabold tabular-nums sm:text-xl">
               {isGive ? '-' : ''}
@@ -242,30 +249,38 @@ export default function PartyLedgerDetail({
             </span>
           </div>
           <p className="mt-1 text-[11px] tabular-nums opacity-80">
-            {t('youWillGive')} ({formatINR(totalGive)}) − {t('youWillGet')} ({formatINR(totalGet)}) ={' '}
-            {isGive ? '-' : ''}
+            {t('youWillGive')} ({formatINR(totalGive)}) − {t('youWillGet')} ({formatINR(totalGet)}) −{' '}
+            {t('youGot')} ({formatINR(totalReceived)}) = {isGive ? '-' : ''}
             {formatINR(netBalance)}
           </p>
         </div>
       </div>
 
       {/* Desktop Action Buttons */}
-      <div className="no-print hidden grid-cols-2 gap-3 sm:grid">
+      <div className="no-print hidden grid-cols-3 gap-3 sm:grid">
         <button
           type="button"
           onClick={() => openModal('gave')}
-          className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-rose-700"
+          className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-rose-600 px-3 py-3 text-sm font-bold text-white shadow-sm hover:bg-rose-700"
         >
-          <ArrowUpRight className="h-5 w-5" />
-          {t('youGaveBtn')}
+          <ArrowUpRight className="h-5 w-5 shrink-0" />
+          <span className="truncate">{t('youGaveBtn')}</span>
         </button>
         <button
           type="button"
           onClick={() => openModal('got')}
-          className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700"
+          className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700"
         >
-          <ArrowDownLeft className="h-5 w-5" />
-          {t('youGotBtn')}
+          <ArrowDownLeft className="h-5 w-5 shrink-0" />
+          <span className="truncate">{t('youGotBtn')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => openModal('received')}
+          className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-sky-600 px-3 py-3 text-sm font-bold text-white shadow-sm hover:bg-sky-700"
+        >
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <span className="truncate">{t('youReceivedBtn')}</span>
         </button>
       </div>
 
@@ -304,7 +319,7 @@ export default function PartyLedgerDetail({
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-medium text-slate-400">
                     <span className="tabular-nums">
-                      {t('youGot')}: {tx.runningBalance < 0 ? '-' : ''}
+                      {t('netBalance')}: {tx.runningBalance < 0 ? '-' : ''}
                       {formatINR(tx.runningBalance)}
                     </span>
                     {tx.attachment_url ? (
@@ -355,13 +370,15 @@ export default function PartyLedgerDetail({
                     className={`inline-block whitespace-nowrap rounded-lg px-2 py-1 text-sm font-bold tabular-nums sm:px-2.5 ${
                       tx.tx_type === 'gave'
                         ? 'bg-rose-50 text-rose-600'
+                        : tx.tx_type === 'received'
+                        ? 'bg-sky-50 text-sky-600'
                         : 'bg-emerald-50 text-emerald-600'
                     }`}
                   >
                     {formatINR(tx.amount)}
                   </span>
                   <p className="mt-0.5 text-[10px] font-medium text-slate-400">
-                    {tx.tx_type === 'gave' ? t('youGaveCol') : t('youGotCol')}
+                    {txTypeLabel(tx.tx_type)}
                   </p>
                 </div>
               </li>
@@ -389,23 +406,31 @@ export default function PartyLedgerDetail({
       </div>
 
       {/* Fixed Mobile Bottom Action Bar */}
-      <div className="pb-safe no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-3 pt-3 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur sm:hidden">
-        <div className="grid grid-cols-2 gap-2.5">
+      <div className="pb-safe no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-2.5 pt-2.5 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur sm:hidden">
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => openModal('gave')}
-            className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-2 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
+            className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl bg-rose-600 px-1.5 py-2 text-[11px] font-bold leading-tight text-white shadow-sm active:scale-[0.98]"
           >
-            <ArrowUpRight className="h-5 w-5 shrink-0" />
-            <span className="truncate">{t('youGaveBtn')}</span>
+            <ArrowUpRight className="h-4 w-4 shrink-0" />
+            <span className="max-w-full truncate">Give ₹</span>
           </button>
           <button
             type="button"
             onClick={() => openModal('got')}
-            className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-2 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
+            className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl bg-emerald-600 px-1.5 py-2 text-[11px] font-bold leading-tight text-white shadow-sm active:scale-[0.98]"
           >
-            <ArrowDownLeft className="h-5 w-5 shrink-0" />
-            <span className="truncate">{t('youGotBtn')}</span>
+            <ArrowDownLeft className="h-4 w-4 shrink-0" />
+            <span className="max-w-full truncate">Get ₹</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openModal('received')}
+            className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl bg-sky-600 px-1.5 py-2 text-[11px] font-bold leading-tight text-white shadow-sm active:scale-[0.98]"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span className="max-w-full truncate">{t('youReceivedBtn')}</span>
           </button>
         </div>
       </div>
@@ -416,14 +441,16 @@ export default function PartyLedgerDetail({
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <h3
               className={`min-w-0 truncate text-base font-bold ${
-                entryModal === 'gave' ? 'text-rose-600' : 'text-emerald-600'
+                entryModal === 'gave'
+                  ? 'text-rose-600'
+                  : entryModal === 'received'
+                  ? 'text-sky-600'
+                  : 'text-emerald-600'
               }`}
             >
               {editingTx
                 ? `${t('editEntry')} — ${party.name}`
-                : entryModal === 'gave'
-                ? `${t('youGaveCol')} ₹ → ${party.name}`
-                : `${t('youGotCol')} ₹ ← ${party.name}`}
+                : `${txTypeLabel(entryModal)} ₹ — ${party.name}`}
             </h3>
             <button
               type="button"
@@ -437,28 +464,39 @@ export default function PartyLedgerDetail({
 
           <form onSubmit={handleSaveEntry} className="mt-4 space-y-3.5">
             {editingTx && (
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+              <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1">
                 <button
                   type="button"
                   onClick={() => setEntryModal('gave')}
-                  className={`min-h-[40px] rounded-lg text-xs font-bold transition ${
+                  className={`min-h-[40px] rounded-lg px-1 text-[11px] font-bold transition ${
                     entryModal === 'gave'
                       ? 'bg-rose-600 text-white shadow-sm'
                       : 'text-slate-600'
                   }`}
                 >
-                  {t('youGaveBtn')}
+                  You Will Give
                 </button>
                 <button
                   type="button"
                   onClick={() => setEntryModal('got')}
-                  className={`min-h-[40px] rounded-lg text-xs font-bold transition ${
+                  className={`min-h-[40px] rounded-lg px-1 text-[11px] font-bold transition ${
                     entryModal === 'got'
                       ? 'bg-emerald-600 text-white shadow-sm'
                       : 'text-slate-600'
                   }`}
                 >
-                  {t('youGotBtn')}
+                  You Will Get
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryModal('received')}
+                  className={`min-h-[40px] rounded-lg px-1 text-[11px] font-bold transition ${
+                    entryModal === 'received'
+                      ? 'bg-sky-600 text-white shadow-sm'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  You Got
                 </button>
               </div>
             )}
@@ -569,6 +607,8 @@ export default function PartyLedgerDetail({
               className={`min-h-[52px] w-full rounded-xl py-3 text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${
                 entryModal === 'gave'
                   ? 'bg-rose-600 active:bg-rose-700 sm:hover:bg-rose-700'
+                  : entryModal === 'received'
+                  ? 'bg-sky-600 active:bg-sky-700 sm:hover:bg-sky-700'
                   : 'bg-emerald-600 active:bg-emerald-700 sm:hover:bg-emerald-700'
               }`}
             >

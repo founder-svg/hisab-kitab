@@ -29,11 +29,12 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
               <td class="name">${escapeHtml(p.name)}</td>
               <td class="num give">${formatINR(p.totalGave || 0)}</td>
               <td class="num get">${formatINR(p.totalGot || 0)}</td>
-              <td class="num ${bal < 0 ? 'give' : 'got'}">${bal < 0 ? '-' : ''}${formatINR(bal)}</td>
+              <td class="num got">${formatINR(p.totalReceived || 0)}</td>
+              <td class="num ${bal < 0 ? 'give' : 'get'}">${bal < 0 ? '-' : ''}${formatINR(bal)}</td>
             </tr>`;
         })
         .join('')
-    : `<tr><td colspan="5" class="empty">No customers recorded yet.</td></tr>`;
+    : `<tr><td colspan="6" class="empty">No customers recorded yet.</td></tr>`;
 
   const ledgerSections = parties
     .map((p) => {
@@ -43,7 +44,8 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
 
       let give = p.opening_balance > 0 && p.opening_type !== 'got' ? Number(p.opening_balance) : 0;
       let get = p.opening_balance > 0 && p.opening_type === 'got' ? Number(p.opening_balance) : 0;
-      let running = roundMoney(give - get);
+      let received = 0;
+      let running = roundMoney(give - get - received);
 
       const txRows = [];
       if (p.opening_balance > 0) {
@@ -61,18 +63,27 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
       txs.forEach((tx) => {
         const amt = Number(tx.amount) || 0;
         if (tx.tx_type === 'gave') give += amt;
+        else if (tx.tx_type === 'received') received += amt;
         else get += amt;
-        running = roundMoney(give - get);
+        running = roundMoney(give - get - received);
+        const typeLabel =
+          tx.tx_type === 'gave'
+            ? 'You Will Give'
+            : tx.tx_type === 'received'
+            ? 'You Got'
+            : 'You Will Get';
+        const typeClass =
+          tx.tx_type === 'gave' ? 'give' : tx.tx_type === 'received' ? 'got' : 'get';
         const notes = [tx.bill_number ? `#${tx.bill_number}` : '', tx.notes || '']
           .filter(Boolean)
           .join(' • ');
         txRows.push(`
           <tr>
             <td>${escapeHtml(formatDateTime(tx.tx_date))}</td>
-            <td class="${tx.tx_type === 'gave' ? 'give' : 'get'}">${tx.tx_type === 'gave' ? 'You Will Give' : 'You Will Get'}</td>
+            <td class="${typeClass}">${typeLabel}</td>
             <td>${escapeHtml(tx.payment_mode || 'Cash')}</td>
             <td>${escapeHtml(notes || '—')}</td>
-            <td class="num ${tx.tx_type === 'gave' ? 'give' : 'get'}">${formatINR(amt)}</td>
+            <td class="num ${typeClass}">${formatINR(amt)}</td>
             <td class="num">${running < 0 ? '-' : ''}${formatINR(running)}</td>
           </tr>`);
       });
@@ -83,7 +94,8 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
             <h3>${escapeHtml(p.name)}</h3>
             <span class="party-meta">
               Give: ${formatINR(give)} &nbsp;|&nbsp; Get: ${formatINR(get)} &nbsp;|&nbsp;
-              <strong>You Got: ${running < 0 ? '-' : ''}${formatINR(running)}</strong>
+              Got: ${formatINR(received)} &nbsp;|&nbsp;
+              <strong>Net: ${running < 0 ? '-' : ''}${formatINR(running)}</strong>
             </span>
           </div>
           <table>
@@ -94,7 +106,7 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
                 <th>Mode</th>
                 <th>Details</th>
                 <th class="num">Amount</th>
-                <th class="num">You Got</th>
+                <th class="num">Net Balance</th>
               </tr>
             </thead>
             <tbody>
@@ -204,6 +216,7 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
         <th class="num">You Will Give</th>
         <th class="num">You Will Get</th>
         <th class="num">You Got</th>
+        <th class="num">Net Balance</th>
       </tr>
     </thead>
     <tbody>${summaryRows}</tbody>

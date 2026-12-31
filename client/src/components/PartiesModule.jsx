@@ -214,8 +214,8 @@ export default function PartiesModule({
                           {party.name}
                         </p>
                         <div className="mt-0.5 text-[11px] tabular-nums text-slate-400 sm:text-xs">
-                          {t('youWillGive')}: {formatINR(party.totalGave)} • {t('youWillGet')}:{' '}
-                          {formatINR(party.totalGot)}
+                          Give: {formatINR(party.totalGave)} • Get: {formatINR(party.totalGot)} •
+                          Got: {formatINR(party.totalReceived || 0)}
                         </div>
                       </div>
                     </div>
@@ -225,7 +225,7 @@ export default function PartiesModule({
                         <p
                           className={`whitespace-nowrap text-sm font-bold tabular-nums sm:text-base ${
                             isGet
-                              ? 'text-sky-600'
+                              ? 'text-emerald-600'
                               : isGive
                               ? 'text-rose-600'
                               : 'text-slate-500'
@@ -235,7 +235,7 @@ export default function PartiesModule({
                           {formatINR(party.balance)}
                         </p>
                         <p className="text-[10px] font-medium text-slate-400 sm:text-[11px]">
-                          {isGet || isGive ? t('youGot') : t('settled')}
+                          {isGet || isGive ? t('netBalance') : t('settled')}
                         </p>
                       </div>
                       <ChevronRight className="h-4 w-4 text-slate-300" />
@@ -346,10 +346,11 @@ export default function PartiesModule({
                 </div>
                 <p className="mt-2 border-t border-slate-200 pt-1.5 text-center text-[11px] tabular-nums text-slate-500">
                   {t('youWillGive')} ({formatINR(previewGive)}) − {t('youWillGet')} ({formatINR(previewGet)}) ={' '}
-                  <strong className={previewYouGot < 0 ? 'text-rose-600' : 'text-sky-700'}>
+                  <strong className={previewYouGot < 0 ? 'text-rose-600' : 'text-emerald-700'}>
                     {previewYouGot < 0 ? '-' : ''}
                     {formatINR(previewYouGot)}
-                  </strong>
+                  </strong>{' '}
+                  ({t('netBalance')})
                 </p>
               </div>
             )}

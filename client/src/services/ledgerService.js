@@ -256,12 +256,14 @@ export const ledgerService = {
   addTransaction(txInput) {
     const businessId = txInput.business_id || this.getActiveBusinessId();
     const now = new Date().toISOString();
+    const allowedTypes = ['gave', 'got', 'received'];
+    const txType = allowedTypes.includes(txInput.tx_type) ? txInput.tx_type : 'gave';
     const tx = {
       id: uid('tx'),
       owner_key: activeOwnerKey || '',
       business_id: businessId,
       party_id: txInput.party_id,
-      tx_type: txInput.tx_type === 'got' ? 'got' : 'gave',
+      tx_type: txType, // 'gave' = You Will Give | 'got' = You Will Get | 'received' = You Got
       amount: Math.abs(roundMoney(txInput.amount)),
       payment_mode: txInput.payment_mode || 'Cash',
       tx_date: txInput.tx_date || now,
@@ -285,12 +287,14 @@ export const ledgerService = {
 
   updateTransaction(id, patch) {
     const now = new Date().toISOString();
+    const allowedTypes = ['gave', 'got', 'received'];
     const all = readList('transactions', []).map((t) => {
       if (t.id !== id) return t;
+      const rawType = patch.tx_type ?? t.tx_type;
       return {
         ...t,
         ...patch,
-        tx_type: (patch.tx_type ?? t.tx_type) === 'got' ? 'got' : 'gave',
+        tx_type: allowedTypes.includes(rawType) ? rawType : 'gave',
         amount:
           patch.amount !== undefined
             ? Math.abs(roundMoney(patch.amount))
@@ -315,26 +319,33 @@ export const ledgerService = {
   },
 
   // Calculate net balance for a party:
-  // You Will Give ('gave') − You Will Get ('got') = You Got (net)
+  // Net Balance = You Will Give ('gave') − You Will Get ('got') − You Got ('received')
   getPartyBalance(party, transactions = null) {
-    if (!party) return { net: 0, totalGave: 0, totalGot: 0, lastTxDate: null };
+    if (!party) {
+      return { net: 0, totalGave: 0, totalGot: 0, totalReceived: 0, lastTxDate: null };
+    }
     const txs = transactions || this.getTransactions(party.business_id, party.id);
 
     let totalGave = party.opening_balance > 0 && party.opening_type === 'gave' ? Number(party.opening_balance) : 0;
     let totalGot = party.opening_balance > 0 && party.opening_type === 'got' ? Number(party.opening_balance) : 0;
+    let totalReceived = 0;
 
     txs.forEach((t) => {
-      if (t.tx_type === 'gave') totalGave += Number(t.amount) || 0;
-      else totalGot += Number(t.amount) || 0;
+      const amt = Number(t.amount) || 0;
+      if (t.tx_type === 'gave') totalGave += amt;
+      else if (t.tx_type === 'received') totalReceived += amt;
+      else totalGot += amt;
     });
 
     const roundedGave = roundMoney(totalGave);
     const roundedGot = roundMoney(totalGot);
+    const roundedReceived = roundMoney(totalReceived);
 
     return {
       totalGave: roundedGave,
       totalGot: roundedGot,
-      net: roundMoney(roundedGave - roundedGot),
+      totalReceived: roundedReceived,
+      net: roundMoney(roundedGave - roundedGot - roundedReceived),
       lastTxDate: txs[0]?.tx_date || party.updated_at || party.created_at,
     };
   },
@@ -347,6 +358,7 @@ export const ledgerService = {
 
     let youWillGive = 0;
     let youWillGet = 0;
+    let youGot = 0;
     let netSum = 0;
 
     const enrichedParties = parties.map((p) => {
@@ -354,12 +366,14 @@ export const ledgerService = {
       const bal = this.getPartyBalance(p, pTxs);
       youWillGive += bal.totalGave;
       youWillGet += bal.totalGot;
+      youGot += bal.totalReceived;
       netSum += bal.net;
       return {
         ...p,
         balance: bal.net,
         totalGave: bal.totalGave,
         totalGot: bal.totalGot,
+        totalReceived: bal.totalReceived,
         lastTxDate: bal.lastTxDate,
         txCount: pTxs.length,
       };
@@ -369,14 +383,14 @@ export const ledgerService = {
 
     const roundedWillGive = roundMoney(youWillGive);
     const roundedWillGet = roundMoney(youWillGet);
-    // You Got = You Will Give − You Will Get (exact tally across all customers)
-    const youGot = roundMoney(roundedWillGive - roundedWillGet);
+    const roundedYouGot = roundMoney(youGot);
+    // Net Balance = You Will Give − You Will Get − You Got (exact tally across all customers)
     const netBalance = roundMoney(netSum);
 
     return {
       youWillGive: roundedWillGive,
       youWillGet: roundedWillGet,
-      youGot,
+      youGot: roundedYouGot,
       youGave: roundedWillGive,
       netBalance,
       parties: enrichedParties,
