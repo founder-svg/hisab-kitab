@@ -16,7 +16,7 @@ import PartyLedgerDetail from './components/PartyLedgerDetail';
 import CloudSettingsModal from './components/CloudSettingsModal';
 import BottomSheet from './components/BottomSheet';
 
-import { createTranslator, getSavedLanguage, saveLanguage } from './utils/i18n';
+import { createTranslator } from './utils/i18n';
 import { getSyncBadge } from './utils/syncBadge';
 
 const NAV_ITEMS = [
@@ -31,7 +31,6 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showNewKhata, setShowNewKhata] = useState(false);
   const [newKhataName, setNewKhataName] = useState('');
-  const [lang, setLang] = useState(() => getSavedLanguage());
   const [version, setVersion] = useState(0);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
@@ -40,12 +39,7 @@ export default function App() {
   );
 
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
-  const t = useCallback((key) => createTranslator(lang)(key), [lang]);
-
-  const handleChangeLanguage = (code) => {
-    const saved = saveLanguage(code);
-    setLang(saved);
-  };
+  const t = useCallback((key) => createTranslator('en')(key), []);
 
   const notify = useCallback((message, type = 'info') => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -114,8 +108,6 @@ export default function App() {
   if (!user) {
     return (
       <AuthScreen
-        lang={lang}
-        onChangeLanguage={handleChangeLanguage}
         t={t}
         onAuthenticated={handleAuthenticated}
       />
@@ -389,8 +381,6 @@ export default function App() {
       {showSettings && (
         <CloudSettingsModal
           business={activeBusiness}
-          lang={lang}
-          onChangeLanguage={handleChangeLanguage}
           t={t}
           user={user}
           onSaveBusiness={(bizData) => {

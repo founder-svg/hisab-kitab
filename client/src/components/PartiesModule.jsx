@@ -4,7 +4,6 @@ import {
   UserPlus,
   ArrowDownLeft,
   ArrowUpRight,
-  Phone,
   CheckCircle2,
   ChevronRight,
   Users,
@@ -15,21 +14,12 @@ import BottomSheet from './BottomSheet';
 
 const EMPTY_FORM = {
   name: '',
-  phone: '',
   party_type: 'customer',
   initial_gave: '',
   initial_got: '',
-  address: '',
   gstin: '',
   notes: '',
 };
-
-const FILTERS = [
-  { id: 'all', labelKey: 'filterAll' },
-  { id: 'get', labelKey: 'filterCollect' },
-  { id: 'give', labelKey: 'filterPay' },
-  { id: 'settled', labelKey: 'filterSettled' },
-];
 
 export default function PartiesModule({
   summary,
@@ -38,26 +28,18 @@ export default function PartiesModule({
   onAddParty,
 }) {
   const [search, setSearch] = useState('');
-  const [balanceFilter, setBalanceFilter] = useState('all');
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
 
   const totalCount = summary?.parties?.length || 0;
 
   const filteredParties = useMemo(() => {
-    return (summary?.parties || []).filter((p) => {
-      const q = search.trim().toLowerCase();
-      if (q) {
-        const matchName = (p.name || '').toLowerCase().includes(q);
-        const matchPhone = (p.phone || '').toLowerCase().includes(q);
-        if (!matchName && !matchPhone) return false;
-      }
-      if (balanceFilter === 'get') return p.balance > 0;
-      if (balanceFilter === 'give') return p.balance < 0;
-      if (balanceFilter === 'settled') return p.balance === 0;
-      return true;
-    });
-  }, [summary, search, balanceFilter]);
+    const q = search.trim().toLowerCase();
+    if (!q) return summary?.parties || [];
+    return (summary?.parties || []).filter((p) =>
+      (p.name || '').toLowerCase().includes(q)
+    );
+  }, [summary, search]);
 
   const previewGive = Math.max(0, roundMoney(form.initial_gave));
   const previewGet = Math.max(0, roundMoney(form.initial_got));
@@ -76,9 +58,7 @@ export default function PartiesModule({
     if (!cleanName) return;
     const created = onAddParty({
       name: cleanName,
-      phone: form.phone,
       party_type: 'customer',
-      address: form.address,
       opening_balance: 0,
       initial_gave: previewGive,
       initial_got: previewGet,
@@ -168,38 +148,19 @@ export default function PartiesModule({
         </div>
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="flex flex-col gap-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            inputMode="search"
-            enterKeyHint="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('searchPlaceholder')}
-            aria-label={t('searchPlaceholder')}
-            className="min-h-[48px] w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-base outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
-          />
-        </div>
-
-        <div className="grid grid-cols-4 gap-1.5 sm:flex sm:items-center">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setBalanceFilter(f.id)}
-              className={`min-h-[40px] truncate rounded-lg px-1.5 py-2 text-[11px] font-semibold transition sm:min-h-0 sm:px-3 sm:py-1.5 sm:text-xs ${
-                balanceFilter === f.id
-                  ? 'bg-brand-600 text-white'
-                  : 'bg-white text-slate-600 ring-1 ring-slate-200 active:bg-slate-50'
-              }`}
-            >
-              {t(f.labelKey)}
-            </button>
-          ))}
-        </div>
+      {/* Search Bar */}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          type="search"
+          inputMode="search"
+          enterKeyHint="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t('searchPlaceholder')}
+          aria-label={t('searchPlaceholder')}
+          className="min-h-[48px] w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-base outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
+        />
       </div>
 
       {/* Party List */}
@@ -252,17 +213,9 @@ export default function PartiesModule({
                         <p className="truncate text-sm font-semibold text-slate-900">
                           {party.name}
                         </p>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 sm:text-xs">
-                          {party.phone && (
-                            <span className="inline-flex shrink-0 items-center gap-1">
-                              <Phone className="h-3 w-3" />
-                              {party.phone}
-                            </span>
-                          )}
-                          <span className="tabular-nums text-slate-400">
-                            {t('youWillGive')}: {formatINR(party.totalGave)} • {t('youWillGet')}:{' '}
-                            {formatINR(party.totalGot)}
-                          </span>
+                        <div className="mt-0.5 text-[11px] tabular-nums text-slate-400 sm:text-xs">
+                          {t('youWillGive')}: {formatINR(party.totalGave)} • {t('youWillGet')}:{' '}
+                          {formatINR(party.totalGot)}
                         </div>
                       </div>
                     </div>
@@ -325,22 +278,6 @@ export default function PartiesModule({
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="e.g. Ramesh Traders"
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600" htmlFor="party-phone">
-                {t('mobileNumberLabel')}
-              </label>
-              <input
-                id="party-phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="9876543210"
                 className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
               />
             </div>
@@ -416,20 +353,6 @@ export default function PartiesModule({
                 </p>
               </div>
             )}
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600" htmlFor="party-address">
-                {t('addressLabel')}
-              </label>
-              <input
-                id="party-address"
-                type="text"
-                value={form.address}
-                onChange={(e) => setForm({ ...form, address: e.target.value })}
-                placeholder="Shop/City or GSTIN"
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 sm:text-sm"
-              />
-            </div>
 
             <div className="flex gap-2 pb-1 pt-1">
               <button

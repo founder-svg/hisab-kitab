@@ -46,7 +46,7 @@ export const TRANSLATIONS = {
     youWillGive: 'You Will Give',
     youGot: 'You Got',
     netBalance: 'Net Balance',
-    searchPlaceholder: 'Search by name or phone...',
+    searchPlaceholder: 'Search by name...',
     filterAll: 'All',
     filterCollect: 'To Collect',
     filterPay: 'To Pay',

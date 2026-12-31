@@ -16,7 +16,6 @@ import {
 import { AUTH_ERROR_KEYS, authService } from '../services/authService';
 import { syncService } from '../services/syncService';
 import { getCloudSettings, saveCloudSettings } from '../config/cloudConfig';
-import { LANGUAGES } from '../utils/i18n';
 import BottomSheet from './BottomSheet';
 
 const inputClass =
@@ -48,7 +47,7 @@ function AuthAlert({ tone = 'error', children }) {
   );
 }
 
-export default function AuthScreen({ lang, onChangeLanguage, t, onAuthenticated }) {
+export default function AuthScreen({ t, onAuthenticated }) {
   const [mode, setMode] = useState(() => (authService.hasAnyUser() ? 'login' : 'setup'));
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -219,40 +218,16 @@ export default function AuthScreen({ lang, onChangeLanguage, t, onAuthenticated 
         className="safe-top safe-x relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-5 sm:pt-10"
         style={{ paddingBottom: 'max(2rem, env(safe-area-inset-bottom))' }}
       >
-        {/* Brand + Language */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-xl font-extrabold text-brand-700 shadow-md">
-              ₹
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-lg font-extrabold leading-tight tracking-tight text-white">
-                {t('appName')}
-              </p>
-              <p className="truncate text-[11px] font-medium text-brand-100">{t('appSubtitle')}</p>
-            </div>
+        {/* Brand */}
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-xl font-extrabold text-brand-700 shadow-md">
+            ₹
           </div>
-          <div className="flex shrink-0 items-center gap-1" role="group" aria-label={t('languageLabel')}>
-            {LANGUAGES.map((item) => {
-              const active = lang === item.code;
-              const shortLabel =
-                item.code === 'en' ? 'EN' : item.code === 'hi' ? 'हिंदी' : 'ગુજરાતી';
-              return (
-                <button
-                  key={item.code}
-                  type="button"
-                  onClick={() => onChangeLanguage?.(item.code)}
-                  aria-pressed={active}
-                  className={`min-h-[44px] rounded-lg px-2 text-[11px] font-bold transition ${
-                    active
-                      ? 'bg-white text-brand-700 shadow-sm'
-                      : 'bg-white/15 text-white active:bg-white/25'
-                  }`}
-                >
-                  {shortLabel}
-                </button>
-              );
-            })}
+          <div className="min-w-0">
+            <p className="truncate text-lg font-extrabold leading-tight tracking-tight text-white">
+              {t('appName')}
+            </p>
+            <p className="truncate text-[11px] font-medium text-brand-100">{t('appSubtitle')}</p>
           </div>
         </div>
 

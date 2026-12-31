@@ -6,7 +6,6 @@ import {
   Download,
   Github,
   HardDrive,
-  Languages,
   LockKeyhole,
   LogOut,
   RefreshCw,
@@ -14,7 +13,6 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { LANGUAGES } from '../utils/i18n';
 import { getCloudSettings, saveCloudSettings } from '../config/cloudConfig';
 import { AUTH_ERROR_KEYS, authService } from '../services/authService';
 import { syncService } from '../services/syncService';
@@ -35,8 +33,6 @@ function translateAuthError(err, t) {
 
 export default function CloudSettingsModal({
   business,
-  lang,
-  onChangeLanguage,
   t,
   user,
   onSaveBusiness,
@@ -432,29 +428,6 @@ export default function CloudSettingsModal({
             />
           </div>
           <p className="text-[11px] leading-relaxed text-slate-400">{t('cloudinaryHint')}</p>
-        </div>
-
-        {/* Language Selector (English / Hindi / Gujarati) */}
-        <div className="space-y-2.5 rounded-xl border border-brand-100 bg-brand-50/40 p-3.5">
-          <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700">
-            <Languages className="h-4 w-4" /> {t('languageLabel')}
-          </h4>
-          <div className="grid grid-cols-3 gap-2">
-            {LANGUAGES.map((item) => (
-              <button
-                key={item.code}
-                type="button"
-                onClick={() => onChangeLanguage?.(item.code)}
-                className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-bold transition ${
-                  lang === item.code
-                    ? 'bg-brand-600 text-white shadow-sm'
-                    : 'bg-white text-slate-700 ring-1 ring-slate-200 active:bg-slate-50'
-                }`}
-              >
-                {item.nativeLabel}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* Business Profile */}

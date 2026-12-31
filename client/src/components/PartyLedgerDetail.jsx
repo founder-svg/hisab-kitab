@@ -3,9 +3,6 @@ import {
   ArrowLeft,
   ArrowDownLeft,
   ArrowUpRight,
-  Phone,
-  MessageCircle,
-  Printer,
   Pencil,
   Trash2,
   Paperclip,
@@ -15,7 +12,6 @@ import {
   Calendar,
 } from 'lucide-react';
 import {
-  buildWhatsAppReminderUrl,
   dateSortValue,
   formatDateTime,
   formatINR,
@@ -50,7 +46,7 @@ export default function PartyLedgerDetail({
   const [uploading, setUploading] = useState(false);
 
   const [showEditParty, setShowEditParty] = useState(false);
-  const [partyForm, setPartyForm] = useState({ name: '', phone: '', address: '' });
+  const [partyForm, setPartyForm] = useState({ name: '' });
 
   // Calculate running balance chronologically (oldest -> newest), then display newest first
   const { netBalance, totalGive, totalGet, rows } = useMemo(() => {
@@ -105,11 +101,7 @@ export default function PartyLedgerDetail({
   };
 
   const openEditPartyModal = () => {
-    setPartyForm({
-      name: party.name || '',
-      phone: party.phone || '',
-      address: party.address || '',
-    });
+    setPartyForm({ name: party.name || '' });
     setShowEditParty(true);
   };
 
@@ -117,11 +109,7 @@ export default function PartyLedgerDetail({
     e.preventDefault();
     const cleanName = partyForm.name.trim();
     if (!cleanName) return;
-    onUpdateParty?.(party.id, {
-      name: cleanName,
-      phone: partyForm.phone.trim(),
-      address: partyForm.address.trim(),
-    });
+    onUpdateParty?.(party.id, { name: cleanName });
     setShowEditParty(false);
     onNotify?.(t('customerUpdated'), 'success');
   };
@@ -208,10 +196,6 @@ export default function PartyLedgerDetail({
           </button>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-base font-bold text-slate-900 sm:text-lg">{party.name}</h2>
-            <p className="truncate text-xs text-slate-500">
-              {party.phone || t('noPhone')}
-              {party.address ? ` • ${party.address}` : ''}
-            </p>
           </div>
           <button
             type="button"
@@ -235,40 +219,6 @@ export default function PartyLedgerDetail({
             aria-label="Archive customer"
           >
             <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Action buttons: touch-friendly grid on mobile, inline row on desktop */}
-        <div
-          className={`no-print mt-3 grid gap-2 sm:flex sm:flex-wrap ${
-            party.phone ? 'grid-cols-3' : 'grid-cols-2'
-          }`}
-        >
-          {party.phone && (
-            <a
-              href={`tel:${party.phone}`}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-700 active:bg-slate-50 sm:px-3 sm:hover:bg-slate-50"
-            >
-              <Phone className="h-4 w-4 shrink-0" />
-              <span className="truncate">{t('call')}</span>
-            </a>
-          )}
-          <a
-            href={buildWhatsAppReminderUrl({ party, balance: netBalance, business })}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-50 px-2 py-2 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 active:bg-emerald-100 sm:px-3"
-          >
-            <MessageCircle className="h-4 w-4 shrink-0" />
-            <span className="truncate">{t('remind')}</span>
-          </a>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-700 active:bg-slate-50 sm:px-3 sm:hover:bg-slate-50"
-          >
-            <Printer className="h-4 w-4 shrink-0" />
-            <span className="truncate">{t('print')}</span>
           </button>
         </div>
 
@@ -655,32 +605,6 @@ export default function PartyLedgerDetail({
                 value={partyForm.name}
                 onChange={(e) => setPartyForm({ ...partyForm, name: e.target.value })}
                 className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600" htmlFor="edit-party-phone">
-                {t('mobileNumberLabel')}
-              </label>
-              <input
-                id="edit-party-phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={partyForm.phone}
-                onChange={(e) => setPartyForm({ ...partyForm, phone: e.target.value })}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600" htmlFor="edit-party-address">
-                {t('addressLabel')}
-              </label>
-              <input
-                id="edit-party-address"
-                type="text"
-                value={partyForm.address}
-                onChange={(e) => setPartyForm({ ...partyForm, address: e.target.value })}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-brand-500 sm:text-sm"
               />
             </div>
             <div className="flex gap-2 pb-1 pt-1">
