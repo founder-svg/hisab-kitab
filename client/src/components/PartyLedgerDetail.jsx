@@ -229,30 +229,92 @@ export default function PartyLedgerDetail({
           </button>
         </div>
 
-        {/* Tally Banner: You Will Give − You Will Get − You Got = Net Balance */}
-        <div
-          className={`mt-3 rounded-xl px-3.5 py-3 ${
-            isGet
-              ? 'bg-emerald-50 text-emerald-900'
-              : isGive
-              ? 'bg-rose-50 text-rose-900'
-              : 'bg-slate-100 text-slate-700'
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <span className="text-xs font-semibold sm:text-sm">
-              {isGet || isGive ? t('netBalance') : t('settled')}
+        {/* Highlighted Tally Blocks: You Will Give, You Will Get, You Got, Net Balance */}
+        <div className="mt-3.5 space-y-2.5">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-3 shadow-sm">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                  <ArrowUpRight className="h-3 w-3" />
+                </span>
+                <span className="truncate">{t('youWillGive')}</span>
+              </div>
+              <p className="mt-1.5 break-words text-lg font-extrabold tabular-nums text-rose-700 sm:text-xl">
+                {formatINR(totalGive)}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 shadow-sm">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                  <ArrowDownLeft className="h-3 w-3" />
+                </span>
+                <span className="truncate">{t('youWillGet')}</span>
+              </div>
+              <p className="mt-1.5 break-words text-lg font-extrabold tabular-nums text-emerald-700 sm:text-xl">
+                {formatINR(totalGet)}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-3 shadow-sm">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-700">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-600">
+                  <CheckCircle2 className="h-3 w-3" />
+                </span>
+                <span className="truncate">{t('youGot')}</span>
+              </div>
+              <p className="mt-1.5 break-words text-lg font-extrabold tabular-nums text-sky-700 sm:text-xl">
+                {formatINR(totalReceived)}
+              </p>
+            </div>
+
+            <div
+              className={`rounded-2xl border-2 p-3 shadow-sm ${
+                isGet
+                  ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
+                  : isGive
+                  ? 'border-rose-400 bg-rose-50 text-rose-900'
+                  : 'border-slate-300 bg-slate-100 text-slate-800'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate text-[10px] font-bold uppercase tracking-wider opacity-80">
+                  {isGet || isGive ? t('netBalance') : t('settled')}
+                </span>
+              </div>
+              <p className="mt-1.5 break-words text-xl font-extrabold tabular-nums sm:text-2xl">
+                {isGive ? '-' : ''}
+                {formatINR(netBalance)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold tabular-nums text-slate-600">
+            <span className="text-rose-700">
+              {t('youWillGive')} {formatINR(totalGive)}
             </span>
-            <span className="text-lg font-extrabold tabular-nums sm:text-xl">
+            <span className="text-slate-400">−</span>
+            <span className="text-emerald-700">
+              {t('youWillGet')} {formatINR(totalGet)}
+            </span>
+            <span className="text-slate-400">−</span>
+            <span className="text-sky-700">
+              {t('youGot')} {formatINR(totalReceived)}
+            </span>
+            <span className="text-slate-400">=</span>
+            <span
+              className={`rounded-md px-1.5 py-0.5 font-extrabold ${
+                isGet
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : isGive
+                  ? 'bg-rose-100 text-rose-800'
+                  : 'bg-slate-200 text-slate-800'
+              }`}
+            >
               {isGive ? '-' : ''}
               {formatINR(netBalance)}
             </span>
           </div>
-          <p className="mt-1 text-[11px] tabular-nums opacity-80">
-            {t('youWillGive')} ({formatINR(totalGive)}) − {t('youWillGet')} ({formatINR(totalGet)}) −{' '}
-            {t('youGot')} ({formatINR(totalReceived)}) = {isGive ? '-' : ''}
-            {formatINR(netBalance)}
-          </p>
         </div>
       </div>
 
