@@ -1,12 +1,9 @@
 import React, { useState } from 'react';
 import {
   Check,
-  ChevronDown,
-  Cloud,
   Copy,
   Eye,
   EyeOff,
-  Github,
   KeyRound,
   Loader2,
   LogIn,
@@ -14,15 +11,11 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { AUTH_ERROR_KEYS, authService } from '../services/authService';
-import { syncService } from '../services/syncService';
-import { getCloudSettings, saveCloudSettings } from '../config/cloudConfig';
 import BottomSheet from './BottomSheet';
 
 const inputClass =
   'min-h-[52px] w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100';
 const labelClass = 'mb-1.5 block text-xs font-semibold text-slate-600';
-const smallInputClass =
-  'min-h-[46px] w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100';
 
 function translateAuthError(err, t) {
   if (err?.code && AUTH_ERROR_KEYS[err.code]) {
@@ -62,19 +55,6 @@ export default function AuthScreen({ t, onAuthenticated }) {
   const [notice, setNotice] = useState('');
   const [recoveryReveal, setRecoveryReveal] = useState(null);
   const [copied, setCopied] = useState(false);
-
-  const initialCloud = getCloudSettings();
-  const [showCloud, setShowCloud] = useState(false);
-  const [cloudForm, setCloudForm] = useState({
-    githubOwner: initialCloud.githubOwner,
-    githubRepo: initialCloud.githubRepo,
-    githubBranch: initialCloud.githubBranch,
-    githubDbPath: initialCloud.githubDbPath,
-    githubToken: initialCloud.githubToken,
-  });
-  const [cloudBusy, setCloudBusy] = useState(false);
-  const [cloudError, setCloudError] = useState('');
-  const [cloudNotice, setCloudNotice] = useState('');
 
   const switchMode = (next) => {
     setMode(next);
@@ -142,30 +122,6 @@ export default function AuthScreen({ t, onAuthenticated }) {
     } catch (err) {
       setBusy(false);
       setError(translateAuthError(err, t));
-    }
-  };
-
-  const handleCloudConnect = async (event) => {
-    event.preventDefault();
-    if (cloudBusy) return;
-    setCloudBusy(true);
-    setCloudError('');
-    setCloudNotice('');
-    saveCloudSettings({ ...cloudForm, autoSyncGithub: true });
-    const res = await syncService.pullOnly();
-    setCloudBusy(false);
-    if (!res.ok) {
-      setCloudError(res.error || t('authErrGeneric'));
-      return;
-    }
-    if (mode === 'setup' && res.hasUsers) {
-      setMode('login');
-      setError('');
-      setCloudNotice(t('authCloudUsersFound'));
-    } else if (mode === 'setup') {
-      setCloudNotice(res.found ? t('authCloudDataLoaded') : t('authCloudNotFound'));
-    } else {
-      setCloudNotice(res.found ? t('authCloudPulled') : t('authCloudNotFound'));
     }
   };
 
@@ -493,125 +449,7 @@ export default function AuthScreen({ t, onAuthenticated }) {
             </form>
           )}
 
-          {/* Cloud database (GitHub) connect - used on a new device */}
-          {mode !== 'recover' && (
-            <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/80">
-              <button
-                type="button"
-                onClick={() => setShowCloud((v) => !v)}
-                aria-expanded={showCloud}
-                className="flex min-h-[48px] w-full items-center justify-between gap-2 px-3.5 py-2 text-left"
-              >
-                <span className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                  <Github className="h-4 w-4" />
-                  {t('authCloudTitle')}
-                </span>
-                <ChevronDown
-                  className={`h-4 w-4 shrink-0 text-slate-400 transition ${
-                    showCloud ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              {showCloud && (
-                <form onSubmit={handleCloudConnect} className="space-y-2.5 px-3.5 pb-3.5">
-                  <p className="text-[11px] leading-relaxed text-slate-500">{t('authCloudHint')}</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      aria-label={t('ownerLabel')}
-                      placeholder={t('ownerLabel')}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck="false"
-                      value={cloudForm.githubOwner}
-                      onChange={(e) =>
-                        setCloudForm({ ...cloudForm, githubOwner: e.target.value })
-                      }
-                      className={smallInputClass}
-                    />
-                    <input
-                      type="text"
-                      aria-label={t('repoLabel')}
-                      placeholder={t('repoLabel')}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck="false"
-                      value={cloudForm.githubRepo}
-                      onChange={(e) =>
-                        setCloudForm({ ...cloudForm, githubRepo: e.target.value })
-                      }
-                      className={smallInputClass}
-                    />
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <input
-                      type="text"
-                      aria-label={t('branchLabel')}
-                      placeholder={t('branchLabel')}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck="false"
-                      value={cloudForm.githubBranch}
-                      onChange={(e) =>
-                        setCloudForm({ ...cloudForm, githubBranch: e.target.value })
-                      }
-                      className={smallInputClass}
-                    />
-                    <input
-                      type="text"
-                      aria-label={t('dataPathLabel')}
-                      placeholder="data/hisab-kitab-db.json"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck="false"
-                      value={cloudForm.githubDbPath}
-                      onChange={(e) =>
-                        setCloudForm({ ...cloudForm, githubDbPath: e.target.value })
-                      }
-                      className={`${smallInputClass} col-span-2`}
-                    />
-                  </div>
-                  <input
-                    type="password"
-                    aria-label={t('tokenLabel')}
-                    placeholder={t('syncTokenPlaceholder')}
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck="false"
-                    value={cloudForm.githubToken}
-                    onChange={(e) =>
-                      setCloudForm({ ...cloudForm, githubToken: e.target.value })
-                    }
-                    className={smallInputClass}
-                  />
-                  <p className="text-[11px] leading-relaxed text-slate-400">
-                    {t('syncTokenHint')}
-                  </p>
-                  <AuthAlert>{cloudError}</AuthAlert>
-                  <AuthAlert tone="success">{cloudNotice}</AuthAlert>
-                  <button
-                    type="submit"
-                    disabled={cloudBusy}
-                    className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white active:bg-slate-800 disabled:opacity-60"
-                  >
-                    {cloudBusy ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Cloud className="h-4 w-4" />
-                    )}
-                    {cloudBusy ? t('authCloudConnecting') : t('authCloudConnect')}
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
         </div>
-
-        <p className="mt-4 text-center text-[11px] leading-relaxed text-slate-500">
-          {t('syncRepoHint')}
-        </p>
       </div>
 
       {/* One-time recovery code reveal */}

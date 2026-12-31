@@ -1,4 +1,3 @@
-import { getSupabaseClient } from '../config/cloudConfig';
 import { cloudinaryDriveService } from './cloudinaryDriveService';
 import { storage } from '../utils/storage';
 import { dateSortValue, roundMoney, todayLocalISODate } from '../utils/format';
@@ -162,11 +161,6 @@ export const ledgerService = {
     all.unshift(party);
     writeList(STORAGE_KEYS.parties, all);
 
-    // Optional Supabase sync
-    const sb = getSupabaseClient();
-    if (sb) {
-      sb.from('parties').insert([party]).then(() => {}).catch(() => {});
-    }
     emitChange('party');
     return party;
   },
@@ -226,10 +220,6 @@ export const ledgerService = {
     all.unshift(tx);
     writeList(STORAGE_KEYS.transactions, all);
 
-    const sb = getSupabaseClient();
-    if (sb) {
-      sb.from('ledger_transactions').insert([tx]).then(() => {}).catch(() => {});
-    }
     emitChange('transaction');
     return tx;
   },

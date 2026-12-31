@@ -8,7 +8,7 @@ registerHooks({
     if (specifier.startsWith('.')) {
       if (specifier.endsWith('/cloudConfig')) {
         return next(
-          'data:text/javascript,export function getSupabaseClient(){return null;} export function getCloudSettings(){return {};} export function isCloudinaryConfigured(){return false;}',
+          'data:text/javascript,export function getCloudSettings(){return {};} export function isCloudinaryConfigured(){return false;}',
           context
         );
       }

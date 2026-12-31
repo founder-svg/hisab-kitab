@@ -1,9 +1,16 @@
-import { createClient } from '@supabase/supabase-js';
 import { storage } from '../utils/storage';
 
 const SETTINGS_KEY = 'hisab_kitab_cloud_settings';
-let cachedSupabase = null;
-let cachedSupabaseKey = '';
+
+const TRIM_KEYS = [
+  'cloudinaryCloudName',
+  'cloudinaryUploadPreset',
+  'githubOwner',
+  'githubRepo',
+  'githubBranch',
+  'githubToken',
+  'githubDbPath',
+];
 
 export function getCloudSettings() {
   let saved = {};
@@ -16,13 +23,9 @@ export function getCloudSettings() {
   const env = import.meta.env || {};
 
   return {
-    supabaseUrl: saved.supabaseUrl || env.VITE_SUPABASE_URL || '',
-    supabaseAnonKey: saved.supabaseAnonKey || env.VITE_SUPABASE_ANON_KEY || '',
     cloudinaryCloudName: saved.cloudinaryCloudName || env.VITE_CLOUDINARY_CLOUD_NAME || '',
     cloudinaryUploadPreset: saved.cloudinaryUploadPreset || env.VITE_CLOUDINARY_UPLOAD_PRESET || '',
     githubOwner: saved.githubOwner || env.VITE_GITHUB_OWNER || 'founder-svg',
-    // The database lives in its own (recommended: PRIVATE) repository so
-    // financial records never land in the public GitHub Pages website repo.
     githubRepo:
       saved.githubRepo ||
       env.VITE_GITHUB_DATA_REPO ||
@@ -37,18 +40,6 @@ export function getCloudSettings() {
   };
 }
 
-const TRIM_KEYS = [
-  'supabaseUrl',
-  'supabaseAnonKey',
-  'cloudinaryCloudName',
-  'cloudinaryUploadPreset',
-  'githubOwner',
-  'githubRepo',
-  'githubBranch',
-  'githubToken',
-  'githubDbPath',
-];
-
 export function saveCloudSettings(partial) {
   const current = getCloudSettings();
   const next = { ...current, ...partial };
@@ -60,30 +51,7 @@ export function saveCloudSettings(partial) {
   } catch {
     // Ignore storage failures (e.g. Private Browsing quota)
   }
-  cachedSupabase = null;
-  cachedSupabaseKey = '';
   return next;
-}
-
-export function getSupabaseClient() {
-  const { supabaseUrl, supabaseAnonKey } = getCloudSettings();
-  if (!supabaseUrl || !supabaseAnonKey || supabaseAnonKey.includes('PASTE_YOUR')) {
-    return null;
-  }
-  if (!/^https:\/\/[^\s]+$/i.test(supabaseUrl)) {
-    return null;
-  }
-  const cacheKey = `${supabaseUrl}|${supabaseAnonKey}`;
-  if (cachedSupabase && cachedSupabaseKey === cacheKey) {
-    return cachedSupabase;
-  }
-  try {
-    cachedSupabase = createClient(supabaseUrl, supabaseAnonKey);
-    cachedSupabaseKey = cacheKey;
-    return cachedSupabase;
-  } catch {
-    return null;
-  }
 }
 
 export function isCloudinaryConfigured() {

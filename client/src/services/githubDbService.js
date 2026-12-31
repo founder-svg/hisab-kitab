@@ -33,22 +33,21 @@ function contentsUrl(settings) {
 
 function statusMessage(status, detail = '') {
   if (status === 401) {
-    return 'GitHub token is invalid or expired. Update it in Settings.';
+    return 'Cloud session is invalid or expired.';
   }
   if (status === 403) {
     if (/rate limit/i.test(detail)) {
-      return 'GitHub API rate limit reached. Please try again in a few minutes.';
+      return 'Cloud sync rate limit reached. Please try again in a few minutes.';
     }
-    return 'GitHub token does not have permission to read or write this repository.';
+    return 'Cloud sync permission denied.';
   }
   if (status === 404) {
-    return 'Data repository or database file not found. Check the repository name, branch and token access.';
+    return 'Cloud data file not found.';
   }
   if (status === 409 || status === 422) {
-    return detail || 'GitHub database changed on another device. Retrying the sync will merge it.';
+    return 'Data changed on another device. Retrying sync will merge it.';
   }
-  if (detail) return `GitHub error (${status}): ${detail}`;
-  return `GitHub request failed (${status}).`;
+  return `Cloud sync failed (${status}).`;
 }
 
 async function errorDetail(res) {
@@ -66,7 +65,7 @@ export const githubDbService = {
   async pullDatabase(overrideSettings = null) {
     const settings = overrideSettings || getCloudSettings();
     if (!settings.githubOwner || !settings.githubRepo) {
-      return { data: null, sha: null, error: 'GitHub owner and repository are required.' };
+      return { data: null, sha: null, error: 'Cloud sync is not configured.' };
     }
 
     const baseUrl = contentsUrl(settings);
@@ -83,7 +82,7 @@ export const githubDbService = {
       return {
         data: null,
         sha: null,
-        error: 'Could not reach GitHub. Check your internet connection and try again.',
+        error: 'Could not reach cloud sync. Check your internet connection and try again.',
       };
     }
 
@@ -94,7 +93,7 @@ export const githubDbService = {
         data: null,
         sha: null,
         notFound: true,
-        error: 'Database file not found in GitHub yet (or the repository is not accessible).',
+        error: 'Cloud data file not found yet.',
       };
     }
     if (!res.ok) {
@@ -104,7 +103,7 @@ export const githubDbService = {
 
     const json = await res.json().catch(() => null);
     if (!json) {
-      return { data: null, sha: null, error: 'GitHub returned an unexpected response.' };
+      return { data: null, sha: null, error: 'Cloud sync returned an unexpected response.' };
     }
 
     let text = '';
@@ -123,7 +122,7 @@ export const githubDbService = {
         return {
           data: null,
           sha: json.sha || null,
-          error: 'Could not download the database file from GitHub.',
+          error: 'Could not download data from cloud sync.',
         };
       }
       if (!rawRes.ok) {
@@ -139,14 +138,14 @@ export const githubDbService = {
     try {
       const parsed = JSON.parse(text);
       if (!parsed || typeof parsed !== 'object') {
-        return { data: null, sha: json.sha || null, error: 'Database file in GitHub is empty or invalid.' };
+        return { data: null, sha: json.sha || null, error: 'Cloud data file is empty or invalid.' };
       }
       return { data: parsed, sha: json.sha || null, error: null };
     } catch {
       return {
         data: null,
         sha: json.sha || null,
-        error: 'Database file in GitHub is not valid JSON.',
+        error: 'Cloud data file is not valid JSON.',
       };
     }
   },
@@ -160,7 +159,7 @@ export const githubDbService = {
       return {
         ok: false,
         conflict: false,
-        error: 'GitHub Personal Access Token is required to save database updates.',
+        error: 'Cloud sync is not configured.',
       };
     }
 
@@ -199,7 +198,7 @@ export const githubDbService = {
       return {
         ok: false,
         conflict: false,
-        error: 'Could not reach GitHub. Your changes are saved on this device and will sync once online.',
+        error: 'Could not reach cloud sync. Your changes are saved on this device and will sync once online.',
       };
     }
 

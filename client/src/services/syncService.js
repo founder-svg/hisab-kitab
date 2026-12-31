@@ -197,7 +197,7 @@ async function performSync() {
       // Another device pushed between our pull and push: pull + merge + retry.
       continue;
     }
-    lastError = push.error || 'GitHub sync failed.';
+    lastError = push.error || 'Cloud sync failed.';
     break;
   }
 
@@ -248,7 +248,7 @@ async function syncNow() {
 async function pullOnly() {
   refreshConfig();
   if (!state.configured) {
-    return { ok: false, error: 'GitHub owner, repository and token are required.' };
+    return { ok: false, error: 'Cloud sync is not configured.' };
   }
   if (!isOnline()) {
     return { ok: false, error: 'You are offline. Connect to the internet and try again.' };

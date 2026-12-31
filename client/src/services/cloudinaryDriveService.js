@@ -1,4 +1,4 @@
-import { getCloudSettings, getSupabaseClient, isCloudinaryConfigured } from '../config/cloudConfig';
+import { getCloudSettings, isCloudinaryConfigured } from '../config/cloudConfig';
 import { storage } from '../utils/storage';
 
 const DRIVE_FILES_KEY = 'hisab_kitab_drive_files';
@@ -95,7 +95,7 @@ export const cloudinaryDriveService = {
         const json = await res.json();
 
         if (!res.ok || !json.secure_url) {
-          throw new Error(json?.error?.message || 'Cloudinary upload failed');
+          throw new Error(json?.error?.message || 'Cloud upload failed');
         }
         url = json.secure_url;
         publicId = json.public_id || '';
@@ -104,16 +104,16 @@ export const cloudinaryDriveService = {
         // Fallback to local data URL for small files so user doesn't lose work
         if (file.size <= 1.5 * 1024 * 1024) {
           url = await fileToDataUrl(file);
-          warning = `Cloudinary upload failed (${err.message || 'network error'}). File saved on this device only.`;
+          warning = 'Cloud upload failed. File saved on this device only.';
         } else {
-          return { data: null, error: err.message };
+          return { data: null, error: 'Cloud upload failed. Please try again.' };
         }
       }
     } else {
       if (file.size > 2 * 1024 * 1024) {
         return {
           data: null,
-          error: 'File > 2 MB requires Cloudinary Drive. Configure Cloudinary Cloud Name & Upload Preset in Cloud Settings.',
+          error: 'File exceeds the 2 MB local limit. Please upload a smaller file.',
         };
       }
       url = await fileToDataUrl(file);
@@ -139,28 +139,6 @@ export const cloudinaryDriveService = {
     const files = readDriveFiles();
     files.unshift(record);
     saveDriveFiles(files);
-
-    // Optional Supabase metadata sync
-    const sb = getSupabaseClient();
-    if (sb) {
-      try {
-        await sb.from('drive_files').insert([{
-          id: record.id,
-          business_id: record.business_id,
-          file_name: record.file_name,
-          title: record.title,
-          folder_category: record.folder_category,
-          drive_provider: record.drive_provider,
-          drive_file_id: record.drive_file_id,
-          web_view_link: record.web_view_link,
-          file_size_kb: record.file_size_kb,
-          entity_type: record.entity_type,
-          entity_id: record.entity_id,
-        }]);
-      } catch {
-        // Non-blocking cloud metadata sync
-      }
-    }
 
     return { data: record, error: null, ...(warning ? { warning } : {}) };
   },
