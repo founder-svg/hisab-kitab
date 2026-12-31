@@ -318,11 +318,12 @@ export const ledgerService = {
     emitChange('transaction');
   },
 
-  // Calculate net balance for a party:
-  // Net Balance = You Will Give ('gave') − You Will Get ('got') − You Got ('received')
+  // Calculate balances for a party:
+  //   You Got     = You Will Give ('gave') − You Will Get ('got')
+  //   Net Balance = You Got − Received ('received')
   getPartyBalance(party, transactions = null) {
     if (!party) {
-      return { net: 0, totalGave: 0, totalGot: 0, totalReceived: 0, lastTxDate: null };
+      return { net: 0, youGot: 0, totalGave: 0, totalGot: 0, totalReceived: 0, lastTxDate: null };
     }
     const txs = transactions || this.getTransactions(party.business_id, party.id);
 
@@ -340,12 +341,14 @@ export const ledgerService = {
     const roundedGave = roundMoney(totalGave);
     const roundedGot = roundMoney(totalGot);
     const roundedReceived = roundMoney(totalReceived);
+    const youGot = roundMoney(roundedGave - roundedGot);
 
     return {
       totalGave: roundedGave,
       totalGot: roundedGot,
       totalReceived: roundedReceived,
-      net: roundMoney(roundedGave - roundedGot - roundedReceived),
+      youGot,
+      net: roundMoney(youGot - roundedReceived),
       lastTxDate: txs[0]?.tx_date || party.updated_at || party.created_at,
     };
   },
@@ -358,7 +361,7 @@ export const ledgerService = {
 
     let youWillGive = 0;
     let youWillGet = 0;
-    let youGot = 0;
+    let totalReceived = 0;
     let netSum = 0;
 
     const enrichedParties = parties.map((p) => {
@@ -366,11 +369,12 @@ export const ledgerService = {
       const bal = this.getPartyBalance(p, pTxs);
       youWillGive += bal.totalGave;
       youWillGet += bal.totalGot;
-      youGot += bal.totalReceived;
+      totalReceived += bal.totalReceived;
       netSum += bal.net;
       return {
         ...p,
         balance: bal.net,
+        youGot: bal.youGot,
         totalGave: bal.totalGave,
         totalGot: bal.totalGot,
         totalReceived: bal.totalReceived,
@@ -383,15 +387,18 @@ export const ledgerService = {
 
     const roundedWillGive = roundMoney(youWillGive);
     const roundedWillGet = roundMoney(youWillGet);
-    const roundedYouGot = roundMoney(youGot);
-    // Net Balance = You Will Give − You Will Get − You Got (exact tally across all customers)
+    const roundedReceived = roundMoney(totalReceived);
+    // You Got = You Will Give − You Will Get
+    const youGot = roundMoney(roundedWillGive - roundedWillGet);
+    // Net Balance = You Got − Received (total across all customers)
     const netBalance = roundMoney(netSum);
 
     return {
       youWillGive: roundedWillGive,
       youWillGet: roundedWillGet,
-      youGot: roundedYouGot,
+      youGot,
       youGave: roundedWillGive,
+      totalReceived: roundedReceived,
       netBalance,
       parties: enrichedParties,
     };

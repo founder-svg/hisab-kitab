@@ -117,11 +117,11 @@ test('multi-customer totals and edit flows compute correctly', () => {
   ledgerService.addTransaction({ business_id: biz.id, party_id: c.id, tx_type: 'got', amount: 300.3 });
 
   let summary = ledgerService.getBusinessSummary(biz.id, null);
-  // Give: 1000 + 200 + 300.3 = 1500.3 | Get: 400 + 500 + 300.3 = 1200.3 | Got: 0
-  // Net Balance = Give - Get - Got = 300
+  // Give: 1000 + 200 + 300.3 = 1500.3 | Get: 400 + 500 + 300.3 = 1200.3
+  // You Got = Give - Get = 300 | Received = 0 | Net Balance = 300
   assert.equal(summary.youWillGive, 1500.3);
   assert.equal(summary.youWillGet, 1200.3);
-  assert.equal(summary.youGot, 0);
+  assert.equal(summary.youGot, 300);
   assert.equal(summary.netBalance, 300);
   assert.equal(summary.parties.find((p) => p.id === a.id).balance, 600);
   assert.equal(summary.parties.find((p) => p.id === b.id).balance, -300);
@@ -133,7 +133,7 @@ test('multi-customer totals and edit flows compute correctly', () => {
   summary = ledgerService.getBusinessSummary(biz.id, null);
   assert.equal(summary.youWillGive, 1700.3);
   assert.equal(summary.youWillGet, 1200.3);
-  assert.equal(summary.youGot, 0);
+  assert.equal(summary.youGot, 500);
   assert.equal(summary.netBalance, 500);
   assert.equal(summary.parties.find((p) => p.id === a.id).name, 'Ramesh Patel');
 
@@ -142,36 +142,42 @@ test('multi-customer totals and edit flows compute correctly', () => {
   summary = ledgerService.getBusinessSummary(biz.id, null);
   assert.equal(summary.youWillGive, 500.3);
   assert.equal(summary.youWillGet, 1300.3);
-  assert.equal(summary.youGot, 0);
+  assert.equal(summary.youGot, -800);
   assert.equal(summary.netBalance, -800);
 });
 
-test('You Got (received) reduces Net Balance: 12k give - 2k get - 6k got = 4k pending', () => {
+test('You Got = Give - Get, and Received reduces Net Balance (Akash + Rol)', () => {
   store.clear();
   const biz = ledgerService.getActiveBusiness();
+
+  // Akash: Give 4000 - Get 3000 = You Got 1000, Net Balance 1000
+  const akash = ledgerService.addParty({ name: 'Akash', opening_balance: 0 });
+  ledgerService.addTransaction({ business_id: biz.id, party_id: akash.id, tx_type: 'gave', amount: 4000 });
+  ledgerService.addTransaction({ business_id: biz.id, party_id: akash.id, tx_type: 'got', amount: 3000 });
+
+  let summary = ledgerService.getBusinessSummary(biz.id, null);
+  assert.equal(summary.youWillGive, 4000);
+  assert.equal(summary.youWillGet, 3000);
+  assert.equal(summary.youGot, 1000);
+  assert.equal(summary.netBalance, 1000);
+
+  // Rol: Give 12000 - Get 2000 = You Got 10000, then receives 6000 -> Net Balance 4000
   const rol = ledgerService.addParty({ name: 'Rol', opening_balance: 0 });
   ledgerService.addTransaction({ business_id: biz.id, party_id: rol.id, tx_type: 'gave', amount: 12000 });
   ledgerService.addTransaction({ business_id: biz.id, party_id: rol.id, tx_type: 'got', amount: 2000 });
-
-  let summary = ledgerService.getBusinessSummary(biz.id, null);
-  assert.equal(summary.youWillGive, 12000);
-  assert.equal(summary.youWillGet, 2000);
-  assert.equal(summary.youGot, 0);
-  assert.equal(summary.netBalance, 10000);
-
-  // Client receives ₹6,000 against the ₹10,000 pending
   ledgerService.addTransaction({ business_id: biz.id, party_id: rol.id, tx_type: 'received', amount: 6000 });
-  summary = ledgerService.getBusinessSummary(biz.id, null);
-  assert.equal(summary.youWillGive, 12000);
-  assert.equal(summary.youWillGet, 2000);
-  assert.equal(summary.youGot, 6000);
-  assert.equal(summary.netBalance, 4000);
 
-  // Remaining ₹4,000 received -> settled!
-  ledgerService.addTransaction({ business_id: biz.id, party_id: rol.id, tx_type: 'received', amount: 4000 });
   summary = ledgerService.getBusinessSummary(biz.id, null);
-  assert.equal(summary.youGot, 10000);
-  assert.equal(summary.netBalance, 0);
+  assert.equal(summary.youWillGive, 16000);
+  assert.equal(summary.youWillGet, 5000);
+  assert.equal(summary.youGot, 11000);
+  assert.equal(summary.totalReceived, 6000);
+  assert.equal(summary.netBalance, 5000);
+
+  const rolSummary = summary.parties.find((p) => p.id === rol.id);
+  assert.equal(rolSummary.youGot, 10000);
+  assert.equal(rolSummary.totalReceived, 6000);
+  assert.equal(rolSummary.balance, 4000);
 });
 
 test('accounts A and B have completely isolated databases and backups', async () => {

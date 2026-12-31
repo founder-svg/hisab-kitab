@@ -23,13 +23,14 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
     ? parties
         .map((p, idx) => {
           const bal = roundMoney(p.balance || 0);
+          const gotVal = roundMoney(p.youGot ?? ((p.totalGave || 0) - (p.totalGot || 0)));
           return `
             <tr>
               <td>${idx + 1}</td>
               <td class="name">${escapeHtml(p.name)}</td>
               <td class="num give">${formatINR(p.totalGave || 0)}</td>
               <td class="num get">${formatINR(p.totalGot || 0)}</td>
-              <td class="num got">${formatINR(p.totalReceived || 0)}</td>
+              <td class="num ${gotVal < 0 ? 'give' : 'got'}">${gotVal < 0 ? '-' : ''}${formatINR(gotVal)}</td>
               <td class="num ${bal < 0 ? 'give' : 'get'}">${bal < 0 ? '-' : ''}${formatINR(bal)}</td>
             </tr>`;
         })

@@ -45,8 +45,10 @@ export default function PartiesModule({
   const previewGive = Math.max(0, roundMoney(form.initial_gave));
   const previewGet = Math.max(0, roundMoney(form.initial_got));
   const previewReceived = Math.max(0, roundMoney(form.initial_received));
-  // Net Balance = You Will Give − You Will Get − You Got
-  const previewNet = roundMoney(previewGive - previewGet - previewReceived);
+  // You Got = You Will Give − You Will Get
+  const previewYouGot = roundMoney(previewGive - previewGet);
+  // Net Balance = You Got − Received
+  const previewNet = roundMoney(previewYouGot - previewReceived);
   const hasInitialAmounts = previewGive > 0 || previewGet > 0 || previewReceived > 0;
 
   const handleOpenAdd = () => {
@@ -218,7 +220,11 @@ export default function PartiesModule({
                         </p>
                         <div className="mt-0.5 text-[11px] tabular-nums text-slate-400 sm:text-xs">
                           Give: {formatINR(party.totalGave)} • Get: {formatINR(party.totalGot)} •
-                          Got: {formatINR(party.totalReceived || 0)}
+                          You Got: {(party.youGot || 0) < 0 ? '-' : ''}
+                          {formatINR(party.youGot || 0)}
+                          {(party.totalReceived || 0) > 0
+                            ? ` • Paid: ${formatINR(party.totalReceived)}`
+                            : ''}
                         </div>
                       </div>
                     </div>
@@ -320,7 +326,7 @@ export default function PartiesModule({
               </div>
               <div className="min-w-0">
                 <label className="block text-xs font-semibold text-sky-600" htmlFor="party-initial-received">
-                  {t('youGot')} (₹)
+                  Received (₹)
                 </label>
                 <input
                   id="party-initial-received"
@@ -359,8 +365,13 @@ export default function PartiesModule({
                     <span className="text-[10px] font-bold uppercase text-sky-700">
                       {t('youGot')}
                     </span>
-                    <p className="mt-0.5 font-extrabold tabular-nums text-sky-700">
-                      {formatINR(previewReceived)}
+                    <p
+                      className={`mt-0.5 font-extrabold tabular-nums ${
+                        previewYouGot < 0 ? 'text-rose-700' : 'text-sky-700'
+                      }`}
+                    >
+                      {previewYouGot < 0 ? '-' : ''}
+                      {formatINR(previewYouGot)}
                     </p>
                   </div>
                   <div
@@ -382,12 +393,20 @@ export default function PartiesModule({
                   </div>
                 </div>
                 <p className="mt-2 border-t border-slate-200 pt-1.5 text-center text-[11px] font-medium tabular-nums text-slate-500">
-                  {t('youWillGive')} ({formatINR(previewGive)}) − {t('youWillGet')} ({formatINR(previewGet)}) −{' '}
-                  {t('youGot')} ({formatINR(previewReceived)}) ={' '}
-                  <strong className={previewNet < 0 ? 'text-rose-700' : 'text-emerald-700'}>
-                    {previewNet < 0 ? '-' : ''}
-                    {formatINR(previewNet)}
+                  {t('youWillGive')} ({formatINR(previewGive)}) − {t('youWillGet')} ({formatINR(previewGet)}) ={' '}
+                  <strong className={previewYouGot < 0 ? 'text-rose-700' : 'text-sky-700'}>
+                    {t('youGot')} {previewYouGot < 0 ? '-' : ''}
+                    {formatINR(previewYouGot)}
                   </strong>
+                  {previewReceived > 0 && (
+                    <>
+                      {' '}− Received ({formatINR(previewReceived)}) ={' '}
+                      <strong className={previewNet < 0 ? 'text-rose-700' : 'text-emerald-700'}>
+                        {previewNet < 0 ? '-' : ''}
+                        {formatINR(previewNet)}
+                      </strong>
+                    </>
+                  )}
                 </p>
               </div>
             )}

@@ -50,8 +50,9 @@ export default function PartyLedgerDetail({
   const [partyForm, setPartyForm] = useState({ name: '' });
 
   // Calculate running balance chronologically (oldest -> newest), then display newest first
-  // Net Balance = You Will Give − You Will Get − You Got
-  const { netBalance, totalGive, totalGet, totalReceived, rows } = useMemo(() => {
+  // You Got     = You Will Give − You Will Get
+  // Net Balance = You Got − Received
+  const { netBalance, youGotValue, totalGive, totalGet, totalReceived, rows } = useMemo(() => {
     const asc = [...transactions].sort((a, b) => dateSortValue(a.tx_date) - dateSortValue(b.tx_date));
     let give = party.opening_balance > 0 && party.opening_type !== 'got' ? Number(party.opening_balance) : 0;
     let get = party.opening_balance > 0 && party.opening_type === 'got' ? Number(party.opening_balance) : 0;
@@ -70,11 +71,13 @@ export default function PartyLedgerDetail({
     const roundedGive = roundMoney(give);
     const roundedGet = roundMoney(get);
     const roundedReceived = roundMoney(received);
+    const youGot = roundMoney(roundedGive - roundedGet);
     return {
       totalGive: roundedGive,
       totalGet: roundedGet,
       totalReceived: roundedReceived,
-      netBalance: roundMoney(roundedGive - roundedGet - roundedReceived),
+      youGotValue: youGot,
+      netBalance: roundMoney(youGot - roundedReceived),
       rows: computed.reverse(),
     };
   }, [party, transactions]);
@@ -263,9 +266,19 @@ export default function PartyLedgerDetail({
                 </span>
                 <span className="truncate">{t('youGot')}</span>
               </div>
-              <p className="mt-1.5 break-words text-lg font-extrabold tabular-nums text-sky-700 sm:text-xl">
-                {formatINR(totalReceived)}
+              <p
+                className={`mt-1.5 break-words text-lg font-extrabold tabular-nums sm:text-xl ${
+                  youGotValue < 0 ? 'text-rose-700' : 'text-sky-700'
+                }`}
+              >
+                {youGotValue < 0 ? '-' : ''}
+                {formatINR(youGotValue)}
               </p>
+              {totalReceived > 0 && (
+                <p className="mt-0.5 text-[10px] font-semibold tabular-nums text-sky-600">
+                  Received: {formatINR(totalReceived)}
+                </p>
+              )}
             </div>
 
             <div
@@ -297,11 +310,18 @@ export default function PartyLedgerDetail({
             <span className="text-emerald-700">
               {t('youWillGet')} {formatINR(totalGet)}
             </span>
-            <span className="text-slate-400">−</span>
-            <span className="text-sky-700">
-              {t('youGot')} {formatINR(totalReceived)}
-            </span>
             <span className="text-slate-400">=</span>
+            <span className="text-sky-700">
+              {t('youGot')} {youGotValue < 0 ? '-' : ''}
+              {formatINR(youGotValue)}
+            </span>
+            {totalReceived > 0 && (
+              <>
+                <span className="text-slate-400">−</span>
+                <span className="text-sky-700">Received {formatINR(totalReceived)}</span>
+                <span className="text-slate-400">=</span>
+              </>
+            )}
             <span
               className={`rounded-md px-1.5 py-0.5 font-extrabold ${
                 isGet
@@ -311,7 +331,7 @@ export default function PartyLedgerDetail({
                   : 'bg-slate-200 text-slate-800'
               }`}
             >
-              {isGive ? '-' : ''}
+              {t('netBalance')}: {isGive ? '-' : ''}
               {formatINR(netBalance)}
             </span>
           </div>
