@@ -17,6 +17,7 @@ const EMPTY_FORM = {
   party_type: 'customer',
   initial_gave: '',
   initial_got: '',
+  initial_received: '',
   gstin: '',
   notes: '',
 };
@@ -43,9 +44,10 @@ export default function PartiesModule({
 
   const previewGive = Math.max(0, roundMoney(form.initial_gave));
   const previewGet = Math.max(0, roundMoney(form.initial_got));
-  // You Got = You Will Give − You Will Get
-  const previewYouGot = roundMoney(previewGive - previewGet);
-  const hasInitialAmounts = previewGive > 0 || previewGet > 0;
+  const previewReceived = Math.max(0, roundMoney(form.initial_received));
+  // Net Balance = You Will Give − You Will Get − You Got
+  const previewNet = roundMoney(previewGive - previewGet - previewReceived);
+  const hasInitialAmounts = previewGive > 0 || previewGet > 0 || previewReceived > 0;
 
   const handleOpenAdd = () => {
     setForm({ ...EMPTY_FORM, party_type: 'customer' });
@@ -62,6 +64,7 @@ export default function PartiesModule({
       opening_balance: 0,
       initial_gave: previewGive,
       initial_got: previewGet,
+      initial_received: previewReceived,
     });
     setShowAddModal(false);
     // If initial amounts were entered, stay on the dashboard so the user
@@ -282,7 +285,7 @@ export default function PartiesModule({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="min-w-0">
                 <label className="block text-xs font-semibold text-rose-600" htmlFor="party-initial-gave">
                   {t('youWillGive')} (₹)
@@ -315,42 +318,76 @@ export default function PartiesModule({
                   className="mt-1 min-h-[48px] w-full rounded-xl border border-emerald-200 px-3.5 py-2.5 text-base font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 sm:text-sm"
                 />
               </div>
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-sky-600" htmlFor="party-initial-received">
+                  {t('youGot')} (₹)
+                </label>
+                <input
+                  id="party-initial-received"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={form.initial_received}
+                  onChange={(e) => setForm({ ...form, initial_received: e.target.value })}
+                  placeholder="0"
+                  className="mt-1 min-h-[48px] w-full rounded-xl border border-sky-200 px-3.5 py-2.5 text-base font-semibold tabular-nums outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 sm:text-sm"
+                />
+              </div>
             </div>
 
             {hasInitialAmounts && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <span className="text-slate-500">{t('youWillGive')}</span>
-                    <p className="font-bold tabular-nums text-rose-600">
+                <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+                  <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-2">
+                    <span className="text-[10px] font-bold uppercase text-rose-700">
+                      {t('youWillGive')}
+                    </span>
+                    <p className="mt-0.5 font-extrabold tabular-nums text-rose-700">
                       {formatINR(previewGive)}
                     </p>
                   </div>
-                  <div>
-                    <span className="text-slate-500">{t('youWillGet')}</span>
-                    <p className="font-bold tabular-nums text-emerald-600">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2">
+                    <span className="text-[10px] font-bold uppercase text-emerald-700">
+                      {t('youWillGet')}
+                    </span>
+                    <p className="mt-0.5 font-extrabold tabular-nums text-emerald-700">
                       {formatINR(previewGet)}
                     </p>
                   </div>
-                  <div>
-                    <span className="text-slate-500">{t('youGot')}</span>
-                    <p
-                      className={`font-bold tabular-nums ${
-                        previewYouGot < 0 ? 'text-rose-600' : 'text-sky-600'
-                      }`}
-                    >
-                      {previewYouGot < 0 ? '-' : ''}
-                      {formatINR(previewYouGot)}
+                  <div className="rounded-lg border border-sky-200 bg-sky-50/70 p-2">
+                    <span className="text-[10px] font-bold uppercase text-sky-700">
+                      {t('youGot')}
+                    </span>
+                    <p className="mt-0.5 font-extrabold tabular-nums text-sky-700">
+                      {formatINR(previewReceived)}
+                    </p>
+                  </div>
+                  <div
+                    className={`rounded-lg border-2 p-2 ${
+                      previewNet > 0
+                        ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
+                        : previewNet < 0
+                        ? 'border-rose-400 bg-rose-50 text-rose-800'
+                        : 'border-slate-300 bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    <span className="text-[10px] font-bold uppercase">
+                      {previewNet === 0 ? t('settled') : t('netBalance')}
+                    </span>
+                    <p className="mt-0.5 font-extrabold tabular-nums">
+                      {previewNet < 0 ? '-' : ''}
+                      {formatINR(previewNet)}
                     </p>
                   </div>
                 </div>
-                <p className="mt-2 border-t border-slate-200 pt-1.5 text-center text-[11px] tabular-nums text-slate-500">
-                  {t('youWillGive')} ({formatINR(previewGive)}) − {t('youWillGet')} ({formatINR(previewGet)}) ={' '}
-                  <strong className={previewYouGot < 0 ? 'text-rose-600' : 'text-emerald-700'}>
-                    {previewYouGot < 0 ? '-' : ''}
-                    {formatINR(previewYouGot)}
-                  </strong>{' '}
-                  ({t('netBalance')})
+                <p className="mt-2 border-t border-slate-200 pt-1.5 text-center text-[11px] font-medium tabular-nums text-slate-500">
+                  {t('youWillGive')} ({formatINR(previewGive)}) − {t('youWillGet')} ({formatINR(previewGet)}) −{' '}
+                  {t('youGot')} ({formatINR(previewReceived)}) ={' '}
+                  <strong className={previewNet < 0 ? 'text-rose-700' : 'text-emerald-700'}>
+                    {previewNet < 0 ? '-' : ''}
+                    {formatINR(previewNet)}
+                  </strong>
                 </p>
               </div>
             )}

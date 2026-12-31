@@ -322,7 +322,12 @@ export default function App() {
               t={t}
               onSelectParty={(id) => setSelectedPartyId(id)}
               onAddParty={(data) => {
-                const { initial_gave = 0, initial_got = 0, ...partyData } = data;
+                const {
+                  initial_gave = 0,
+                  initial_got = 0,
+                  initial_received = 0,
+                  ...partyData
+                } = data;
                 const created = ledgerService.addParty(partyData);
                 const nowMs = Date.now();
                 if (initial_gave > 0) {
@@ -345,6 +350,17 @@ export default function App() {
                     payment_mode: 'Opening',
                     tx_date: new Date(nowMs + 1).toISOString(),
                     notes: 'Initial You Will Get',
+                  });
+                }
+                if (initial_received > 0) {
+                  ledgerService.addTransaction({
+                    business_id: created.business_id,
+                    party_id: created.id,
+                    tx_type: 'received',
+                    amount: initial_received,
+                    payment_mode: 'Opening',
+                    tx_date: new Date(nowMs + 2).toISOString(),
+                    notes: 'Initial You Got',
                   });
                 }
                 refresh();
