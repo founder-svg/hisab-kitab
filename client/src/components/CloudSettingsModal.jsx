@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Database,
   Download,
+  FileDown,
   LockKeyhole,
   LogOut,
   RotateCcw,
@@ -14,6 +15,7 @@ import { AUTH_ERROR_KEYS, authService } from '../services/authService';
 import { syncService } from '../services/syncService';
 import { ledgerService } from '../services/ledgerService';
 import { downloadJson, todayLocalISODate } from '../utils/format';
+import { exportAccountPdfBackup } from '../utils/pdfBackup';
 import BottomSheet from './BottomSheet';
 
 const inputClass =
@@ -95,6 +97,11 @@ export default function CloudSettingsModal({
   const handleDownloadJson = () => {
     const data = ledgerService.exportFullDatabase();
     downloadJson(`hisab-kitab-backup-${todayLocalISODate()}.json`, data);
+  };
+
+  const handleDownloadPdf = () => {
+    const summary = ledgerService.getBusinessSummary(business.id, null);
+    exportAccountPdfBackup({ user, business, summary, ledgerService });
   };
 
   const handleRestoreFile = async (e) => {
@@ -265,7 +272,15 @@ export default function CloudSettingsModal({
           <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
             <Database className="h-4 w-4 text-slate-500" /> {t('backupSection')}
           </h4>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2.5 text-xs font-semibold text-white active:bg-brand-700 sm:hover:bg-brand-700"
+            >
+              <FileDown className="h-4 w-4" />
+              {t('downloadPdfBackup')}
+            </button>
             <button
               type="button"
               onClick={handleDownloadJson}

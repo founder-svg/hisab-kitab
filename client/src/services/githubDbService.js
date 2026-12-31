@@ -31,6 +31,15 @@ function contentsUrl(settings) {
   return `https://api.github.com/repos/${owner}/${repo}/contents/${dbPath}`;
 }
 
+export function accountDbPath(basePath, ownerKey) {
+  const safeKey = String(ownerKey || '').replace(/[^a-z0-9-]/gi, '').slice(0, 64);
+  if (!safeKey) return basePath || 'data/hisab-kitab-db.json';
+  const parts = String(basePath || 'data/hisab-kitab-db.json').split('/').filter(Boolean);
+  parts.pop(); // drop filename
+  const dir = parts.join('/');
+  return dir ? `${dir}/accounts/${safeKey}.json` : `accounts/${safeKey}.json`;
+}
+
 function statusMessage(status, detail = '') {
   if (status === 401) {
     return 'Cloud session is invalid or expired.';
@@ -151,8 +160,11 @@ export const githubDbService = {
   },
 
   async pushDatabase(payload, options = {}) {
-    const settings = getCloudSettings();
+    const baseSettings = getCloudSettings();
     const opts = typeof options === 'string' ? { message: options } : options || {};
+    const settings = opts.githubDbPath
+      ? { ...baseSettings, githubDbPath: opts.githubDbPath }
+      : baseSettings;
     const { githubOwner, githubRepo, githubBranch, githubToken } = settings;
 
     if (!githubOwner || !githubRepo || !githubToken) {

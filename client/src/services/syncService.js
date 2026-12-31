@@ -6,7 +6,7 @@
 //   3. upload the merged database back only when the cloud copy is behind
 // On a SHA conflict (another device pushed in between) the cycle retries once.
 import { getCloudSettings, isGithubSyncConfigured } from '../config/cloudConfig';
-import { githubDbService } from './githubDbService';
+import { accountDbPath, githubDbService } from './githubDbService';
 import { ledgerService, onLedgerChange } from './ledgerService';
 import { onDriveChange } from './cloudinaryDriveService';
 import { authService } from './authService';
@@ -57,6 +57,7 @@ let onlineHandler = null;
 let offlineHandler = null;
 let visibilityHandler = null;
 let lastFocusSyncAt = 0;
+let activeOwnerKey = null;
 
 function getState() {
   return { ...state };
@@ -150,6 +151,31 @@ function scheduleSync(delay = PUSH_DEBOUNCE_MS) {
   }, delay);
 }
 
+async function syncAuthRegistry() {
+  const settings = getCloudSettings();
+  const pull = await githubDbService.pullDatabase(settings);
+  if (pull.error && !pull.notFound) return { ok: false, error: pull.error };
+
+  const remoteUsers = pull.notFound ? [] : pull.data?.auth?.users || [];
+  const localUsers = authService.exportAuthForCloud().users || [];
+  const merged = mergeDatabases({ auth: { users: localUsers } }, { auth: { users: remoteUsers } });
+
+  if (merged.localChanged) {
+    authService.replaceUsers(merged.data.auth.users);
+  }
+  if (merged.remoteChanged || pull.notFound) {
+    const basePayload = pull.notFound || !pull.data ? {} : { ...pull.data };
+    // Never store account-scoped ledger data inside the shared auth registry
+    // when pushing a new registry.
+    const push = await githubDbService.pushDatabase(
+      { ...basePayload, version: 3, auth: { users: merged.data.auth.users } },
+      { sha: pull.sha, githubDbPath: settings.githubDbPath, message: 'chore(auth): sync accounts' }
+    );
+    if (!push.ok && !push.conflict) return { ok: false, error: push.error };
+  }
+  return { ok: true, error: '' };
+}
+
 async function performSync() {
   refreshConfig();
   if (!state.configured) return { ok: false, skipped: true, error: '' };
@@ -160,41 +186,63 @@ async function performSync() {
 
   setState({ status: 'syncing', lastError: '' });
   const counterAtStart = changeCounter;
+  const ownerKey = activeOwnerKey || ledgerService.getActiveOwner();
+  const baseSettings = getCloudSettings();
+  const targetDbPath = ownerKey
+    ? accountDbPath(baseSettings.githubDbPath, ownerKey)
+    : baseSettings.githubDbPath;
+  const pullSettings = { ...baseSettings, githubDbPath: targetDbPath };
   let lastError = '';
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const pull = await githubDbService.pullDatabase();
+  // 1) Sync auth accounts registry (password hashes only)
+  const authRes = await syncAuthRegistry();
+  if (!authRes.ok) {
+    lastError = authRes.error || 'Cloud sync failed.';
+  }
+
+  // 2) Sync ONLY this account's isolated ledger file
+  for (let attempt = 0; attempt < 3 && !lastError; attempt += 1) {
+    const pull = await githubDbService.pullDatabase(pullSettings);
     if (pull.error && !pull.notFound) {
       lastError = pull.error;
       break;
     }
 
     const remote = pull.notFound ? null : pull.data;
-    const localDb = currentLocalDb();
+    const localDb = ledgerService.exportFullDatabase();
     const merged = mergeDatabases(localDb, remote);
 
     if (merged.localChanged) {
-      applyMergedData(merged.data);
+      ledgerService.importFullDatabase(merged.data, {
+        preserveActiveBusiness: true,
+        silent: true,
+      });
       setState({ dataVersion: state.dataVersion + 1 });
     }
 
     const cloudDb = toCloudDatabase(merged.data);
-    const needsPush = !remote || !cloudDatabasesEqual(cloudDb, remote);
+    // Keep auth registry out of per-account ledger files
+    delete cloudDb.auth;
+    const remoteLedger = remote ? { ...remote, auth: { users: [] } } : null;
+    const needsPush = !remote || !cloudDatabasesEqual({ ...cloudDb, auth: { users: [] } }, remoteLedger);
     if (!needsPush) {
       lastError = '';
       break;
     }
 
-    const push = await githubDbService.pushDatabase(buildCloudPayload(cloudDb), {
-      sha: pull.sha,
-      message: 'chore(db): sync Hisab Kitab database',
-    });
+    const push = await githubDbService.pushDatabase(
+      { ...cloudDb, version: 3, owner_key: ownerKey || '', client_updated_at: new Date().toISOString() },
+      {
+        sha: pull.sha,
+        githubDbPath: targetDbPath,
+        message: 'chore(db): sync account ledger',
+      }
+    );
     if (push.ok) {
       lastError = '';
       break;
     }
     if (push.conflict && attempt < 2) {
-      // Another device pushed between our pull and push: pull + merge + retry.
       continue;
     }
     lastError = push.error || 'Cloud sync failed.';
@@ -292,7 +340,8 @@ function handleLocalDataChange() {
   if (state.autoSync) scheduleSync(PUSH_DEBOUNCE_MS);
 }
 
-function initSync() {
+function initSync(ownerKey = null) {
+  activeOwnerKey = ownerKey || ledgerService.getActiveOwner() || null;
   refreshConfig();
   if (typeof window === 'undefined') return;
   if (!initialized) {
@@ -351,6 +400,7 @@ function stopSync() {
   unsubDrive = null;
   initialized = false;
   rerunRequested = false;
+  activeOwnerKey = null;
 }
 
 function onSettingsChanged() {

@@ -8,7 +8,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { ledgerService } from './services/ledgerService';
-import { authService } from './services/authService';
+import { authService, ownerKeyForEmail } from './services/authService';
 import { syncService } from './services/syncService';
 import AuthScreen from './components/AuthScreen';
 import PartiesModule from './components/PartiesModule';
@@ -55,6 +55,9 @@ export default function App() {
   }, []);
 
   const handleAuthenticated = useCallback((nextUser) => {
+    const ownerKey = ownerKeyForEmail(nextUser?.email);
+    ledgerService.setActiveOwner(ownerKey || null);
+    setSelectedPartyId(null);
     setUser(nextUser);
     setVersion((v) => v + 1);
   }, []);
@@ -70,6 +73,7 @@ export default function App() {
     setToast(null);
     setActiveNav('parties');
     authService.logout();
+    ledgerService.setActiveOwner(null);
     setUser(null);
   }, []);
 
@@ -90,13 +94,15 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Start GitHub auto-sync only while a user is signed in; stop on logout.
+  // Activate the signed-in account's isolated storage + cloud sync file.
   const userId = user?.id || null;
+  const ownerKey = user?.email ? ownerKeyForEmail(user.email) : null;
   useEffect(() => {
-    if (!userId) return undefined;
-    syncService.initSync();
+    if (!userId || !ownerKey) return undefined;
+    ledgerService.setActiveOwner(ownerKey);
+    syncService.initSync(ownerKey);
     return () => syncService.stopSync();
-  }, [userId]);
+  }, [userId, ownerKey]);
 
   // Re-render whenever a sync merge imported newer cloud records.
   useEffect(() => {
@@ -112,6 +118,12 @@ export default function App() {
         onAuthenticated={handleAuthenticated}
       />
     );
+  }
+
+  // Ensure active owner is set synchronously before reading data during render
+  // (covers page reloads where getSession() already returned a logged-in user).
+  if (ownerKey && ledgerService.getActiveOwner() !== ownerKey) {
+    ledgerService.setActiveOwner(ownerKey);
   }
 
   // Recompute state from ledgerService whenever version changes

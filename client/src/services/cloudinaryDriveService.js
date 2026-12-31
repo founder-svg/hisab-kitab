@@ -121,6 +121,7 @@ export const cloudinaryDriveService = {
 
     const record = {
       id: makeId(),
+      owner_key: '',
       business_id: businessId,
       file_name: file.name,
       title: title || file.name,

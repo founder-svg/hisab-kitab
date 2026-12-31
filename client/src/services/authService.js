@@ -165,8 +165,27 @@ function normalizeRecoveryCode(code) {
     .replace(/[^A-Z0-9]/g, '');
 }
 
-function normalizeEmail(email) {
+export function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
+}
+
+// Deterministic, filesystem-safe key unique per normalized email address.
+// Used to isolate each account's localStorage namespace and cloud data file.
+export function ownerKeyForEmail(email) {
+  const clean = normalizeEmail(email);
+  if (!clean) return '';
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < clean.length; i += 1) {
+    hash ^= clean.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  const slug = clean
+    .replace(/@/g, '-at-')
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40);
+  return `${slug || 'acct'}-${hash.toString(16).padStart(8, '0')}`;
 }
 
 function sanitizeUser(user) {
@@ -259,8 +278,8 @@ export const authService = {
     }
 
     const users = readUsers();
-    if (users.some((u) => normalizeEmail(u.email) === cleanEmail || u.role === 'owner')) {
-      throw authError('EXISTS', 'An account already exists on this device. Please sign in.');
+    if (users.some((u) => normalizeEmail(u.email) === cleanEmail)) {
+      throw authError('EXISTS', 'An account with this email already exists. Please sign in.');
     }
 
     const recoveryCode = generateRecoveryCode();

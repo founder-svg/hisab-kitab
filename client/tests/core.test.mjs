@@ -145,3 +145,50 @@ test('multi-customer totals and edit flows compute correctly', () => {
   assert.equal(summary.youGot, -800);
   assert.equal(summary.netBalance, -800);
 });
+
+test('accounts A and B have completely isolated databases and backups', async () => {
+  store.clear();
+  const { ownerKeyForEmail } = await import('../src/services/authService.js');
+  const { accountDbPath } = await import('../src/services/githubDbService.js');
+
+  const keyA = ownerKeyForEmail('a@shop.com');
+  const keyB = ownerKeyForEmail('b@shop.com');
+  assert.notEqual(keyA, keyB);
+  assert.notEqual(
+    accountDbPath('data/hisab-kitab-db.json', keyA),
+    accountDbPath('data/hisab-kitab-db.json', keyB)
+  );
+  assert.ok(accountDbPath('data/hisab-kitab-db.json', keyA).startsWith('data/accounts/'));
+
+  // Account A creates a customer and entry
+  ledgerService.setActiveOwner(keyA);
+  const bizA = ledgerService.getActiveBusiness();
+  const custA = ledgerService.addParty({ name: 'Secret Customer A', opening_balance: 0 });
+  ledgerService.addTransaction({ business_id: bizA.id, party_id: custA.id, tx_type: 'gave', amount: 900 });
+  const sumA = ledgerService.getBusinessSummary(bizA.id, null);
+  assert.equal(sumA.parties.length, 1);
+  assert.equal(sumA.youGot, 900);
+
+  // Account B logs in -> must see ZERO of Account A's data
+  ledgerService.setActiveOwner(keyB);
+  const bizB = ledgerService.getActiveBusiness();
+  assert.notEqual(bizB.id, bizA.id);
+  const sumB = ledgerService.getBusinessSummary(bizB.id, null);
+  assert.equal(sumB.parties.length, 0);
+  assert.equal(sumB.youWillGive, 0);
+  assert.equal(sumB.youWillGet, 0);
+  assert.equal(sumB.youGot, 0);
+  assert.equal(sumB.netBalance, 0);
+
+  // Account B adds its own customer
+  const custB = ledgerService.addParty({ name: 'Customer B', opening_balance: 0 });
+  ledgerService.addTransaction({ business_id: bizB.id, party_id: custB.id, tx_type: 'gave', amount: 250 });
+
+  // Switching back to Account A shows only Account A's data intact
+  ledgerService.setActiveOwner(keyA);
+  const sumA2 = ledgerService.getBusinessSummary(ledgerService.getActiveBusiness().id, null);
+  assert.equal(sumA2.parties.length, 1);
+  assert.equal(sumA2.parties[0].name, 'Secret Customer A');
+  assert.equal(sumA2.youGot, 900);
+  assert.equal(ledgerService.exportFullDatabase().parties.length, 1);
+});

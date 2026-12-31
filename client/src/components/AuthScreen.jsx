@@ -41,7 +41,7 @@ function AuthAlert({ tone = 'error', children }) {
 }
 
 export default function AuthScreen({ t, onAuthenticated }) {
-  const [mode, setMode] = useState(() => (authService.hasAnyUser() ? 'login' : 'setup'));
+  const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -206,6 +206,28 @@ export default function AuthScreen({ t, onAuthenticated }) {
 
         {/* Card */}
         <div className="rounded-3xl border border-slate-100 bg-white p-4 shadow-xl shadow-slate-900/10 sm:p-5">
+          {mode !== 'recover' && (
+            <div className="mb-4 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className={`min-h-[42px] rounded-lg text-xs font-bold transition ${
+                  mode === 'login' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                {t('authSignInBtn')}
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('setup')}
+                className={`min-h-[42px] rounded-lg text-xs font-bold transition ${
+                  mode === 'setup' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                {t('authCreateAccountTab')}
+              </button>
+            </div>
+          )}
           {mode === 'setup' && (
             <form onSubmit={handleSetup} className="space-y-3.5" noValidate>
               <div className="flex items-center gap-2 text-brand-700">

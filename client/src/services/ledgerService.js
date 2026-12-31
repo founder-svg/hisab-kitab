@@ -2,7 +2,7 @@ import { cloudinaryDriveService } from './cloudinaryDriveService';
 import { storage } from '../utils/storage';
 import { dateSortValue, roundMoney, todayLocalISODate } from '../utils/format';
 
-const STORAGE_KEYS = {
+const LEGACY_KEYS = {
   businesses: 'hk_businesses',
   activeBusinessId: 'hk_active_business_id',
   parties: 'hk_parties',
@@ -11,9 +11,50 @@ const STORAGE_KEYS = {
   bills: 'hk_bills',
 };
 
+const LEGACY_CLAIMED_KEY = 'hk_legacy_owner_claimed';
+const SCOPED_FIELDS = ['businesses', 'activeBusinessId', 'parties', 'transactions', 'cashbook', 'bills'];
+
+let activeOwnerKey = null;
 const changeListeners = new Set();
 
-// Subscribe to local data mutations (used by the GitHub sync engine to
+function storageKey(field) {
+  if (!activeOwnerKey) return LEGACY_KEYS[field];
+  return `hk_acct_${activeOwnerKey}_${field}`;
+}
+
+function migrateLegacyIfNeeded(ownerKey) {
+  if (!ownerKey) return;
+  const claimedBy = storage.getItem(LEGACY_CLAIMED_KEY);
+  if (claimedBy) return;
+
+  const hasLegacyData = ['businesses', 'parties', 'transactions', 'cashbook', 'bills'].some((field) => {
+    const raw = storage.getItem(LEGACY_KEYS[field]);
+    if (!raw) return false;
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.length > 0;
+    } catch {
+      return false;
+    }
+  });
+
+  if (!hasLegacyData) {
+    storage.setItem(LEGACY_CLAIMED_KEY, ownerKey);
+    return;
+  }
+
+  SCOPED_FIELDS.forEach((field) => {
+    const scoped = `hk_acct_${ownerKey}_${field}`;
+    const existing = storage.getItem(scoped);
+    const legacy = storage.getItem(LEGACY_KEYS[field]);
+    if (existing === null && legacy !== null) {
+      storage.setItem(scoped, legacy);
+    }
+  });
+  storage.setItem(LEGACY_CLAIMED_KEY, ownerKey);
+}
+
+// Subscribe to local data mutations (used by the cloud sync engine to
 // schedule debounced auto-sync). Returns an unsubscribe function.
 export function onLedgerChange(listener) {
   changeListeners.add(listener);
@@ -41,25 +82,26 @@ function uid(prefix = 'id') {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function readList(key, fallback = []) {
+function readList(field, fallback = []) {
   try {
-    const raw = storage.getItem(key);
+    const raw = storage.getItem(storageKey(field));
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
   }
 }
 
-function writeList(key, value) {
-  storage.setItem(key, JSON.stringify(value));
+function writeList(field, value) {
+  storage.setItem(storageKey(field), JSON.stringify(value));
 }
 
 function ensureDefaultBusiness() {
-  let businesses = readList(STORAGE_KEYS.businesses, []);
+  let businesses = readList('businesses', []);
   if (businesses.length === 0) {
     const now = new Date().toISOString();
     const def = {
       id: uid('biz'),
+      owner_key: activeOwnerKey || '',
       slug: 'my-business',
       name: 'My Business Khata',
       owner_name: 'Business Owner',
@@ -72,23 +114,35 @@ function ensureDefaultBusiness() {
       updated_at: now,
     };
     businesses = [def];
-    writeList(STORAGE_KEYS.businesses, businesses);
-    storage.setItem(STORAGE_KEYS.activeBusinessId, def.id);
+    writeList('businesses', businesses);
+    storage.setItem(storageKey('activeBusinessId'), def.id);
   }
   return businesses;
 }
 
 export const ledgerService = {
-  // --- Businesses (Multi-Khata) ---
+  // --- Account Isolation ---
+  setActiveOwner(ownerKey) {
+    const next = ownerKey ? String(ownerKey).trim() : null;
+    if (next) migrateLegacyIfNeeded(next);
+    activeOwnerKey = next;
+  },
+
+  getActiveOwner() {
+    return activeOwnerKey;
+  },
+
+  // --- Businesses (Multi-Khata, scoped to active owner) ---
   getBusinesses() {
     return ensureDefaultBusiness();
   },
 
   getActiveBusinessId() {
     const businesses = ensureDefaultBusiness();
-    const saved = storage.getItem(STORAGE_KEYS.activeBusinessId);
+    const key = storageKey('activeBusinessId');
+    const saved = storage.getItem(key);
     if (saved && businesses.some((b) => b.id === saved)) return saved;
-    storage.setItem(STORAGE_KEYS.activeBusinessId, businesses[0].id);
+    storage.setItem(key, businesses[0].id);
     return businesses[0].id;
   },
 
@@ -99,7 +153,7 @@ export const ledgerService = {
   },
 
   setActiveBusiness(id) {
-    storage.setItem(STORAGE_KEYS.activeBusinessId, id);
+    storage.setItem(storageKey('activeBusinessId'), id);
   },
 
   saveBusiness(businessData) {
@@ -107,14 +161,17 @@ export const ledgerService = {
     const now = new Date().toISOString();
     if (businessData.id) {
       const updated = businesses.map((b) =>
-        b.id === businessData.id ? { ...b, ...businessData, updated_at: now } : b
+        b.id === businessData.id
+          ? { ...b, ...businessData, owner_key: activeOwnerKey || b.owner_key || '', updated_at: now }
+          : b
       );
-      writeList(STORAGE_KEYS.businesses, updated);
+      writeList('businesses', updated);
       emitChange('business');
       return updated.find((b) => b.id === businessData.id);
     }
     const created = {
       id: uid('biz'),
+      owner_key: activeOwnerKey || '',
       slug: (businessData.name || 'business').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       currency: 'INR',
       created_at: now,
@@ -122,15 +179,15 @@ export const ledgerService = {
       ...businessData,
     };
     businesses.push(created);
-    writeList(STORAGE_KEYS.businesses, businesses);
-    storage.setItem(STORAGE_KEYS.activeBusinessId, created.id);
+    writeList('businesses', businesses);
+    storage.setItem(storageKey('activeBusinessId'), created.id);
     emitChange('business');
     return created;
   },
 
-  // --- Parties (Customers & Suppliers) ---
+  // --- Parties (Customers) ---
   getParties(businessId = this.getActiveBusinessId()) {
-    return readList(STORAGE_KEYS.parties, []).filter(
+    return readList('parties', []).filter(
       (p) => p.business_id === businessId && !p.is_archived
     );
   },
@@ -140,6 +197,7 @@ export const ledgerService = {
     const now = new Date().toISOString();
     const party = {
       id: uid('pty'),
+      owner_key: activeOwnerKey || '',
       business_id: businessId,
       name: String(partyInput.name || '').trim(),
       phone: String(partyInput.phone || '').trim(),
@@ -157,9 +215,9 @@ export const ledgerService = {
       updated_at: now,
     };
 
-    const all = readList(STORAGE_KEYS.parties, []);
+    const all = readList('parties', []);
     all.unshift(party);
-    writeList(STORAGE_KEYS.parties, all);
+    writeList('parties', all);
 
     emitChange('party');
     return party;
@@ -167,25 +225,25 @@ export const ledgerService = {
 
   updateParty(id, patch) {
     const now = new Date().toISOString();
-    const all = readList(STORAGE_KEYS.parties, []).map((p) =>
+    const all = readList('parties', []).map((p) =>
       p.id === id ? { ...p, ...patch, updated_at: now } : p
     );
-    writeList(STORAGE_KEYS.parties, all);
+    writeList('parties', all);
     emitChange('party');
     return all.find((p) => p.id === id);
   },
 
   deleteParty(id) {
-    const all = readList(STORAGE_KEYS.parties, []).map((p) =>
+    const all = readList('parties', []).map((p) =>
       p.id === id ? { ...p, is_archived: true, updated_at: new Date().toISOString() } : p
     );
-    writeList(STORAGE_KEYS.parties, all);
+    writeList('parties', all);
     emitChange('party');
   },
 
-  // --- Ledger Transactions ("You Gave ₹" / "You Got ₹") ---
+  // --- Ledger Transactions ("You Will Give ₹" / "You Will Get ₹") ---
   getTransactions(businessId = this.getActiveBusinessId(), partyId = null) {
-    return readList(STORAGE_KEYS.transactions, [])
+    return readList('transactions', [])
       .filter(
         (t) =>
           !t.is_deleted &&
@@ -200,9 +258,10 @@ export const ledgerService = {
     const now = new Date().toISOString();
     const tx = {
       id: uid('tx'),
+      owner_key: activeOwnerKey || '',
       business_id: businessId,
       party_id: txInput.party_id,
-      tx_type: txInput.tx_type === 'got' ? 'got' : 'gave', // 'gave' = You Gave (+), 'got' = You Got (-)
+      tx_type: txInput.tx_type === 'got' ? 'got' : 'gave',
       amount: Math.abs(roundMoney(txInput.amount)),
       payment_mode: txInput.payment_mode || 'Cash',
       tx_date: txInput.tx_date || now,
@@ -216,9 +275,9 @@ export const ledgerService = {
       updated_at: now,
     };
 
-    const all = readList(STORAGE_KEYS.transactions, []);
+    const all = readList('transactions', []);
     all.unshift(tx);
-    writeList(STORAGE_KEYS.transactions, all);
+    writeList('transactions', all);
 
     emitChange('transaction');
     return tx;
@@ -226,9 +285,9 @@ export const ledgerService = {
 
   updateTransaction(id, patch) {
     const now = new Date().toISOString();
-    const all = readList(STORAGE_KEYS.transactions, []).map((t) => {
+    const all = readList('transactions', []).map((t) => {
       if (t.id !== id) return t;
-      const next = {
+      return {
         ...t,
         ...patch,
         tx_type: (patch.tx_type ?? t.tx_type) === 'got' ? 'got' : 'gave',
@@ -241,24 +300,22 @@ export const ledgerService = {
           patch.bill_number !== undefined ? String(patch.bill_number).trim() : t.bill_number,
         updated_at: now,
       };
-      return next;
     });
-    writeList(STORAGE_KEYS.transactions, all);
+    writeList('transactions', all);
     emitChange('transaction');
     return all.find((t) => t.id === id);
   },
 
   deleteTransaction(id) {
-    const all = readList(STORAGE_KEYS.transactions, []).map((t) =>
+    const all = readList('transactions', []).map((t) =>
       t.id === id ? { ...t, is_deleted: true, updated_at: new Date().toISOString() } : t
     );
-    writeList(STORAGE_KEYS.transactions, all);
+    writeList('transactions', all);
     emitChange('transaction');
   },
 
   // Calculate net balance for a party:
-  // Positive (+) => "You Will Get ₹" (Green)
-  // Negative (-) => "You Will Give ₹" (Red)
+  // You Will Give ('gave') − You Will Get ('got') = You Got (net)
   getPartyBalance(party, transactions = null) {
     if (!party) return { net: 0, totalGave: 0, totalGot: 0, lastTxDate: null };
     const txs = transactions || this.getTransactions(party.business_id, party.id);
@@ -326,9 +383,9 @@ export const ledgerService = {
     };
   },
 
-  // --- Cashbook (Daily Cash In / Out) ---
+  // --- Cashbook (kept for backward-compatible backups/sync only) ---
   getCashbook(businessId = this.getActiveBusinessId()) {
-    return readList(STORAGE_KEYS.cashbook, [])
+    return readList('cashbook', [])
       .filter((c) => !c.is_deleted && c.business_id === businessId)
       .sort((a, b) => dateSortValue(b.entry_date) - dateSortValue(a.entry_date));
   },
@@ -338,9 +395,10 @@ export const ledgerService = {
     const now = new Date().toISOString();
     const record = {
       id: uid('cb'),
+      owner_key: activeOwnerKey || '',
       business_id: businessId,
       entry_type: entry.entry_type === 'out' ? 'out' : 'in',
-      amount: Math.abs(Number(entry.amount) || 0),
+      amount: Math.abs(roundMoney(entry.amount)),
       payment_mode: entry.payment_mode || 'Cash',
       category: entry.category || 'General',
       notes: String(entry.notes || '').trim(),
@@ -348,25 +406,24 @@ export const ledgerService = {
       created_at: now,
       updated_at: now,
     };
-    const all = readList(STORAGE_KEYS.cashbook, []);
+    const all = readList('cashbook', []);
     all.unshift(record);
-    writeList(STORAGE_KEYS.cashbook, all);
+    writeList('cashbook', all);
     emitChange('cashbook');
     return record;
   },
 
   deleteCashbookEntry(id) {
-    // Soft delete so the deletion syncs to other devices and never resurrects.
-    const all = readList(STORAGE_KEYS.cashbook, []).map((c) =>
+    const all = readList('cashbook', []).map((c) =>
       c.id === id ? { ...c, is_deleted: true, updated_at: new Date().toISOString() } : c
     );
-    writeList(STORAGE_KEYS.cashbook, all);
+    writeList('cashbook', all);
     emitChange('cashbook');
   },
 
-  // --- Bills & Invoices ---
+  // --- Bills (kept for backward-compatible backups/sync only) ---
   getBills(businessId = this.getActiveBusinessId()) {
-    return readList(STORAGE_KEYS.bills, [])
+    return readList('bills', [])
       .filter((b) => !b.is_deleted && b.business_id === businessId)
       .sort(
         (a, b) =>
@@ -382,6 +439,7 @@ export const ledgerService = {
 
     const bill = {
       id: uid('bill'),
+      owner_key: activeOwnerKey || '',
       business_id: businessId,
       party_id: billInput.party_id || null,
       party_name: billInput.party_name || 'Walk-in Customer',
@@ -399,63 +457,35 @@ export const ledgerService = {
       updated_at: new Date().toISOString(),
     };
 
-    const all = readList(STORAGE_KEYS.bills, []);
+    const all = readList('bills', []);
     all.unshift(bill);
-    writeList(STORAGE_KEYS.bills, all);
+    writeList('bills', all);
     emitChange('bill');
-
-    // Auto-post balance to Party Ledger if linked to a party
-    if (bill.party_id && billInput.post_to_ledger !== false) {
-      const due = Math.max(0, total - paid);
-      if (bill.bill_type === 'sale' && due > 0) {
-        this.addTransaction({
-          business_id: businessId,
-          party_id: bill.party_id,
-          tx_type: 'gave',
-          amount: due,
-          payment_mode: 'Credit Bill',
-          bill_number: bill.bill_number,
-          notes: `Bill #${bill.bill_number} (Total ₹${total}, Paid ₹${paid})`,
-        });
-      } else if (bill.bill_type === 'purchase' && due > 0) {
-        this.addTransaction({
-          business_id: businessId,
-          party_id: bill.party_id,
-          tx_type: 'got',
-          amount: due,
-          payment_mode: 'Credit Bill',
-          bill_number: bill.bill_number,
-          notes: `Purchase #${bill.bill_number} (Total ₹${total}, Paid ₹${paid})`,
-        });
-      }
-    }
-
     return bill;
   },
 
   deleteBill(id) {
-    // Soft delete so the deletion syncs to other devices and never resurrects.
-    const all = readList(STORAGE_KEYS.bills, []).map((b) =>
+    const all = readList('bills', []).map((b) =>
       b.id === id ? { ...b, is_deleted: true, updated_at: new Date().toISOString() } : b
     );
-    writeList(STORAGE_KEYS.bills, all);
+    writeList('bills', all);
     emitChange('bill');
   },
 
-  // --- Full Database Export / Import (for GitHub DB Sync & JSON Backup) ---
+  // --- Full Database Export / Import (strictly scoped to active owner) ---
   exportFullDatabase() {
     return {
-      version: 2,
+      version: 3,
+      owner_key: activeOwnerKey || '',
       exported_at: new Date().toISOString(),
-      // Read raw businesses (do not auto-create a default) so a brand-new
-      // device syncing from the cloud never injects a phantom khata.
-      businesses: readList(STORAGE_KEYS.businesses, []),
-      parties: readList(STORAGE_KEYS.parties, []),
-      transactions: readList(STORAGE_KEYS.transactions, []),
-      cashbook: readList(STORAGE_KEYS.cashbook, []),
-      bills: readList(STORAGE_KEYS.bills, []),
-      // Include soft-deleted records (tombstones) so deletions sync too.
-      drive_files: cloudinaryDriveService.exportAll(),
+      businesses: readList('businesses', []),
+      parties: readList('parties', []),
+      transactions: readList('transactions', []),
+      cashbook: readList('cashbook', []),
+      bills: readList('bills', []),
+      drive_files: cloudinaryDriveService
+        .exportAll()
+        .filter((f) => !activeOwnerKey || !f.owner_key || f.owner_key === activeOwnerKey),
     };
   },
 
@@ -463,24 +493,35 @@ export const ledgerService = {
     if (!payload || typeof payload !== 'object') return false;
     const { preserveActiveBusiness = true, silent = false } = options;
 
+    const stamp = (list) =>
+      list.map((item) => (activeOwnerKey ? { ...item, owner_key: activeOwnerKey } : item));
+
     if (Array.isArray(payload.businesses) && payload.businesses.length > 0) {
-      writeList(STORAGE_KEYS.businesses, payload.businesses);
-      const currentActive = storage.getItem(STORAGE_KEYS.activeBusinessId);
+      const nextBusinesses = stamp(payload.businesses);
+      writeList('businesses', nextBusinesses);
+      const key = storageKey('activeBusinessId');
+      const currentActive = storage.getItem(key);
       const keepCurrent =
         preserveActiveBusiness &&
         currentActive &&
-        payload.businesses.some((b) => b.id === currentActive);
+        nextBusinesses.some((b) => b.id === currentActive);
       if (!keepCurrent) {
-        storage.setItem(STORAGE_KEYS.activeBusinessId, payload.businesses[0].id);
+        storage.setItem(key, nextBusinesses[0].id);
       }
     }
-    if (Array.isArray(payload.parties)) writeList(STORAGE_KEYS.parties, payload.parties);
-    if (Array.isArray(payload.transactions)) writeList(STORAGE_KEYS.transactions, payload.transactions);
-    if (Array.isArray(payload.cashbook)) writeList(STORAGE_KEYS.cashbook, payload.cashbook);
-    if (Array.isArray(payload.bills)) writeList(STORAGE_KEYS.bills, payload.bills);
+    if (Array.isArray(payload.parties)) writeList('parties', stamp(payload.parties));
+    if (Array.isArray(payload.transactions)) writeList('transactions', stamp(payload.transactions));
+    if (Array.isArray(payload.cashbook)) writeList('cashbook', stamp(payload.cashbook));
+    if (Array.isArray(payload.bills)) writeList('bills', stamp(payload.bills));
     if (Array.isArray(payload.drive_files)) {
-      // Drive listener is not fired here; a single change event below covers it.
-      cloudinaryDriveService.replaceAll(payload.drive_files, { silent: true });
+      const otherOwners = activeOwnerKey
+        ? cloudinaryDriveService
+            .exportAll()
+            .filter((f) => f.owner_key && f.owner_key !== activeOwnerKey)
+        : [];
+      cloudinaryDriveService.replaceAll([...stamp(payload.drive_files), ...otherOwners], {
+        silent: true,
+      });
     }
     if (!silent) emitChange('import');
     return true;
