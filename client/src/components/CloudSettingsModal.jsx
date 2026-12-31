@@ -6,6 +6,7 @@ import {
   Database,
   Download,
   FileDown,
+  FileText,
   LockKeyhole,
   LogOut,
   Pencil,
@@ -18,8 +19,15 @@ import {
 import { AUTH_ERROR_KEYS, authService } from '../services/authService';
 import { syncService } from '../services/syncService';
 import { ledgerService } from '../services/ledgerService';
-import { downloadJson, todayLocalISODate } from '../utils/format';
-import { exportAccountPdfBackup } from '../utils/pdfBackup';
+import { cloudinaryDriveService } from '../services/cloudinaryDriveService';
+import { downloadBlob, todayLocalISODate } from '../utils/format';
+import { exportAccountPdfBackup, exportPayloadPdfBackup } from '../utils/pdfBackup';
+import {
+  compressToGzipBlob,
+  decompressBackupFile,
+  formatBytes,
+  isValidBackup,
+} from '../utils/microBackup';
 import BottomSheet from './BottomSheet';
 
 const inputClass =
@@ -59,6 +67,8 @@ export default function CloudSettingsModal({
   const [pwError, setPwError] = useState('');
 
   const restoreInputRef = useRef(null);
+  const pdfConvertInputRef = useRef(null);
+  const [backupBusy, setBackupBusy] = useState(false);
 
   const handleSaveAll = () => {
     if (editingKhataId && editingKhataName.trim()) {
@@ -138,14 +148,50 @@ export default function CloudSettingsModal({
     }
   };
 
-  const handleDownloadJson = () => {
-    const data = ledgerService.exportFullDatabase();
-    downloadJson(`hisab-kitab-backup-${todayLocalISODate()}.json`, data);
+  const handleDownloadMicroBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const data = ledgerService.exportFullDatabase();
+      const packed = await compressToGzipBlob(data);
+      const fileName = `hisab-kitab-backup-${todayLocalISODate()}.${packed.ext}`;
+      downloadBlob(fileName, packed.blob);
+
+      // Silently archive micro backup to cloud storage when configured.
+      cloudinaryDriveService
+        .uploadRawBackup(packed.blob, {
+          ownerKey: ledgerService.getActiveOwner() || 'default',
+          fileName,
+        })
+        .catch(() => {});
+
+      onNotify?.(`Micro backup saved (${formatBytes(packed.compressedBytes)})`, 'success');
+    } catch {
+      onNotify?.('Could not create backup file.', 'error');
+    } finally {
+      setBackupBusy(false);
+    }
   };
 
   const handleDownloadPdf = () => {
     const summary = ledgerService.getBusinessSummary(business.id, null);
     exportAccountPdfBackup({ user, business, summary, ledgerService });
+  };
+
+  const handleConvertBackupToPdf = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = await decompressBackupFile(file);
+      if (!isValidBackup(parsed)) {
+        onNotify?.(t('backupInvalid'), 'error');
+        return;
+      }
+      exportPayloadPdfBackup({ user, payload: parsed });
+    } catch {
+      onNotify?.(t('backupInvalid'), 'error');
+    }
   };
 
   const handleRestoreFile = async (e) => {
@@ -154,15 +200,8 @@ export default function CloudSettingsModal({
     if (!file) return;
     if (!window.confirm(t('restoreBackupConfirm'))) return;
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      const valid =
-        parsed &&
-        typeof parsed === 'object' &&
-        ['businesses', 'parties', 'transactions', 'cashbook', 'bills'].some((key) =>
-          Array.isArray(parsed[key])
-        );
-      if (!valid) {
+      const parsed = await decompressBackupFile(file);
+      if (!isValidBackup(parsed)) {
         onNotify?.(t('backupInvalid'), 'error');
         return;
       }
@@ -403,7 +442,7 @@ export default function CloudSettingsModal({
           <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
             <Database className="h-4 w-4 text-slate-500" /> {t('backupSection')}
           </h4>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button
               type="button"
               onClick={handleDownloadPdf}
@@ -414,11 +453,12 @@ export default function CloudSettingsModal({
             </button>
             <button
               type="button"
-              onClick={handleDownloadJson}
-              className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700 active:bg-slate-50 sm:hover:bg-slate-50"
+              disabled={backupBusy}
+              onClick={handleDownloadMicroBackup}
+              className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700 active:bg-slate-50 disabled:opacity-60 sm:hover:bg-slate-50"
             >
               <Download className="h-4 w-4" />
-              {t('downloadBackup')}
+              {backupBusy ? 'Compressing...' : t('downloadBackup')}
             </button>
             <button
               type="button"
@@ -428,12 +468,27 @@ export default function CloudSettingsModal({
               <RotateCcw className="h-4 w-4" />
               {t('restoreBackup')}
             </button>
+            <button
+              type="button"
+              onClick={() => pdfConvertInputRef.current?.click()}
+              className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700 active:bg-slate-50 sm:hover:bg-slate-50"
+            >
+              <FileText className="h-4 w-4" />
+              Open Backup as PDF
+            </button>
             <input
               ref={restoreInputRef}
               type="file"
-              accept="application/json,.json"
+              accept=".gz,.json.gz,application/gzip,application/json,.json"
               className="sr-only"
               onChange={handleRestoreFile}
+            />
+            <input
+              ref={pdfConvertInputRef}
+              type="file"
+              accept=".gz,.json.gz,application/gzip,application/json,.json"
+              className="sr-only"
+              onChange={handleConvertBackupToPdf}
             />
           </div>
         </div>

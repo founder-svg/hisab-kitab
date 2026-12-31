@@ -276,3 +276,83 @@ export function exportAccountPdfBackup({ user, business, summary, ledgerService 
 
   iframe.srcdoc = html;
 }
+
+/**
+ * Converts a standalone backup payload (from a `.json.gz` or `.json` file)
+ * directly into a printable / saveable PDF without overwriting live data.
+ */
+export function exportPayloadPdfBackup({ user, payload }) {
+  const businesses = Array.isArray(payload?.businesses)
+    ? payload.businesses.filter((b) => b && !b.is_deleted)
+    : [];
+  const partiesAll = Array.isArray(payload?.parties)
+    ? payload.parties.filter((p) => p && !p.is_archived)
+    : [];
+  const txsAll = Array.isArray(payload?.transactions)
+    ? payload.transactions.filter((t) => t && !t.is_deleted)
+    : [];
+
+  const targetBusiness = businesses[0] || {
+    id: partiesAll[0]?.business_id || 'backup',
+    name: 'Backup Ledger',
+  };
+  const bizParties = businesses.length
+    ? partiesAll.filter((p) => p.business_id === targetBusiness.id)
+    : partiesAll;
+
+  let youWillGive = 0;
+  let youWillGet = 0;
+  let totalReceived = 0;
+  let netSum = 0;
+
+  const enrichedParties = bizParties.map((p) => {
+    const pTxs = txsAll.filter((t) => t.party_id === p.id);
+    let give = p.opening_balance > 0 && p.opening_type !== 'got' ? Number(p.opening_balance) : 0;
+    let get = p.opening_balance > 0 && p.opening_type === 'got' ? Number(p.opening_balance) : 0;
+    let received = 0;
+    pTxs.forEach((tx) => {
+      const amt = Number(tx.amount) || 0;
+      if (tx.tx_type === 'gave') give += amt;
+      else if (tx.tx_type === 'received') received += amt;
+      else get += amt;
+    });
+    const rGive = roundMoney(give);
+    const rGet = roundMoney(get);
+    const rRec = roundMoney(received);
+    const youGot = roundMoney(rGive - rGet);
+    const balance = roundMoney(youGot - rRec);
+    youWillGive += rGive;
+    youWillGet += rGet;
+    totalReceived += rRec;
+    netSum += balance;
+    return {
+      ...p,
+      totalGave: rGive,
+      totalGot: rGet,
+      totalReceived: rRec,
+      youGot,
+      balance,
+    };
+  });
+
+  const summary = {
+    youWillGive: roundMoney(youWillGive),
+    youWillGet: roundMoney(youWillGet),
+    youGot: roundMoney(youWillGive - youWillGet),
+    totalReceived: roundMoney(totalReceived),
+    netBalance: roundMoney(netSum),
+    parties: enrichedParties,
+  };
+
+  const mockLedger = {
+    getTransactions: (bizId, partyId) =>
+      txsAll.filter((t) => (!bizId || t.business_id === bizId) && (!partyId || t.party_id === partyId)),
+  };
+
+  exportAccountPdfBackup({
+    user,
+    business: targetBusiness,
+    summary,
+    ledgerService: mockLedger,
+  });
+}

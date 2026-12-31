@@ -257,3 +257,29 @@ test('rename and delete Khata books safely with tombstone sync', () => {
   const deletedBiz = exported.businesses.find((b) => b.id === second.id);
   assert.equal(deletedBiz.is_deleted, true);
 });
+
+test('microBackup compresses small ledger to ~1 KB .json.gz and restores cleanly', async () => {
+  const { compressToGzipBlob, decompressBackupFile, isValidBackup, formatBytes } = await import(
+    '../src/utils/microBackup.js'
+  );
+  store.clear();
+  ledgerService.setActiveOwner('micro-test-owner');
+  const biz = ledgerService.getActiveBusiness();
+  const akash = ledgerService.addParty({ name: 'Akash', opening_balance: 0 });
+  ledgerService.addTransaction({ business_id: biz.id, party_id: akash.id, tx_type: 'gave', amount: 4000 });
+  ledgerService.addTransaction({ business_id: biz.id, party_id: akash.id, tx_type: 'got', amount: 3000 });
+
+  const exported = ledgerService.exportFullDatabase();
+  const packed = await compressToGzipBlob(exported);
+  assert.equal(packed.ext, 'json.gz');
+  assert.equal(packed.compressed, true);
+  assert.ok(packed.compressedBytes < packed.rawBytes, 'Gzip output must be smaller than raw JSON');
+  assert.ok(packed.compressedBytes < 1024, `Expected < 1 KB for small ledger, got ${formatBytes(packed.compressedBytes)}`);
+
+  const restored = await decompressBackupFile(
+    new File([packed.blob], 'backup.json.gz', { type: 'application/gzip' })
+  );
+  assert.equal(isValidBackup(restored), true);
+  assert.equal(restored.parties[0].name, 'Akash');
+  assert.equal(restored.transactions.length, 2);
+});

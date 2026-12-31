@@ -160,4 +160,31 @@ export const cloudinaryDriveService = {
   replaceAll(files, options = {}) {
     saveDriveFiles(Array.isArray(files) ? files : [], options);
   },
+
+  /**
+   * Silently uploads a micro backup blob (.json.gz or .json) to cloud storage
+   * when backend environment variables are configured.
+   */
+  async uploadRawBackup(blob, { ownerKey = 'default', fileName = 'backup.json.gz' } = {}) {
+    if (!blob || !isCloudinaryConfigured()) {
+      return { ok: false, skipped: true };
+    }
+    const settings = getCloudSettings();
+    const formData = new FormData();
+    formData.append('file', blob, fileName);
+    formData.append('upload_preset', settings.cloudinaryUploadPreset);
+    formData.append('folder', `hisab-kitab-backups/${ownerKey || 'default'}`);
+
+    const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(settings.cloudinaryCloudName)}/raw/upload`;
+    try {
+      const res = await fetch(endpoint, { method: 'POST', body: formData });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.secure_url) {
+        return { ok: false, error: 'Cloud backup upload failed.' };
+      }
+      return { ok: true, url: json.secure_url, bytes: json.bytes || blob.size };
+    } catch {
+      return { ok: false, error: 'Could not reach cloud backup storage.' };
+    }
+  },
 };
