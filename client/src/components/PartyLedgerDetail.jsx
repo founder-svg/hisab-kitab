@@ -6,10 +6,7 @@ import {
   CheckCircle2,
   Pencil,
   Trash2,
-  Paperclip,
   X,
-  Upload,
-  ExternalLink,
   Calendar,
 } from 'lucide-react';
 import {
@@ -20,13 +17,11 @@ import {
   roundMoney,
   toLocalDateTimeInput,
 } from '../utils/format';
-import { cloudinaryDriveService } from '../services/cloudinaryDriveService';
 import BottomSheet from './BottomSheet';
 
 export default function PartyLedgerDetail({
   party,
   transactions,
-  business,
   t,
   onBack,
   onUpdateParty,
@@ -36,15 +31,11 @@ export default function PartyLedgerDetail({
   onDeleteParty,
   onNotify,
 }) {
-  const [entryModal, setEntryModal] = useState(null); // 'gave' | 'got' | null
+  const [entryModal, setEntryModal] = useState(null); // 'gave' | 'got' | 'received' | null
   const [editingTx, setEditingTx] = useState(null);
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
-  const [billNumber, setBillNumber] = useState('');
-  const [paymentMode, setPaymentMode] = useState('Cash');
   const [txDate, setTxDate] = useState(() => toLocalDateTimeInput());
-  const [file, setFile] = useState(null);
-  const [uploading, setUploading] = useState(false);
 
   const [showEditParty, setShowEditParty] = useState(false);
   const [partyForm, setPartyForm] = useState({ name: '' });
@@ -90,10 +81,7 @@ export default function PartyLedgerDetail({
     setEntryModal(type);
     setAmount('');
     setNotes('');
-    setBillNumber('');
-    setPaymentMode('Cash');
     setTxDate(toLocalDateTimeInput());
-    setFile(null);
   };
 
   const openEditTxModal = (tx) => {
@@ -102,10 +90,7 @@ export default function PartyLedgerDetail({
     setEntryModal(validType);
     setAmount(String(tx.amount ?? ''));
     setNotes(tx.notes || '');
-    setBillNumber(tx.bill_number || '');
-    setPaymentMode(tx.payment_mode || 'Cash');
     setTxDate(toLocalDateTimeInput(tx.tx_date || new Date()));
-    setFile(null);
   };
 
   const closeEntryModal = () => {
@@ -127,45 +112,16 @@ export default function PartyLedgerDetail({
     onNotify?.(t('customerUpdated'), 'success');
   };
 
-  const handleSaveEntry = async (e) => {
+  const handleSaveEntry = (e) => {
     e.preventDefault();
     const num = roundMoney(amount);
-    if (!num || num <= 0 || uploading) return;
-
-    setUploading(true);
-    let attachmentUrl = editingTx?.attachment_url || '';
-    let attachmentPublicId = editingTx?.attachment_public_id || '';
-    let attachmentLocalOnly = Boolean(editingTx?.attachment_local_only);
-    let uploadWarning = '';
-
-    if (file) {
-      const res = await cloudinaryDriveService.uploadFile(file, {
-        businessId: business?.id,
-        category: 'Receipts',
-        entityType: 'ledger',
-        entityId: party.id,
-        title: `${party.name} - ${txTypeLabel(entryModal)} ₹${num}`,
-      });
-      if (res.error) {
-        uploadWarning = res.error;
-      } else if (res.data) {
-        attachmentUrl = res.data.web_view_link;
-        attachmentPublicId = res.data.drive_file_id;
-        attachmentLocalOnly = res.data.drive_provider === 'local_cache';
-        if (res.warning) uploadWarning = res.warning;
-      }
-    }
+    if (!num || num <= 0) return;
 
     const payload = {
       tx_type: entryModal,
       amount: num,
-      payment_mode: paymentMode,
       tx_date: parseLocalDateTime(txDate).toISOString(),
       notes,
-      bill_number: billNumber,
-      attachment_url: attachmentUrl,
-      attachment_public_id: attachmentPublicId,
-      attachment_local_only: attachmentLocalOnly,
     };
 
     if (editingTx) {
@@ -177,11 +133,8 @@ export default function PartyLedgerDetail({
       });
     }
 
-    setUploading(false);
     closeEntryModal();
-    if (uploadWarning) {
-      onNotify?.(uploadWarning, 'error');
-    } else if (editingTx) {
+    if (editingTx) {
       onNotify?.(t('entryUpdated'), 'success');
     } else {
       onNotify?.(`Saved ${txTypeLabel(entryModal)} ${formatINR(num)}`, 'success');
@@ -392,38 +345,16 @@ export default function PartyLedgerDetail({
                   <p className="text-xs font-semibold text-slate-800 sm:text-sm">
                     {formatDateTime(tx.tx_date)}
                   </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 sm:text-xs">
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                      {tx.payment_mode}
-                    </span>
-                    {tx.bill_number && <span>#{tx.bill_number}</span>}
-                    {tx.notes && <span className="break-words">{tx.notes}</span>}
-                  </div>
+                  {tx.notes && (
+                    <p className="mt-0.5 break-words text-[11px] text-slate-500 sm:text-xs">
+                      {tx.notes}
+                    </p>
+                  )}
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-medium text-slate-400">
                     <span className="tabular-nums">
                       {t('netBalance')}: {tx.runningBalance < 0 ? '-' : ''}
                       {formatINR(tx.runningBalance)}
                     </span>
-                    {tx.attachment_url ? (
-                      <a
-                        href={tx.attachment_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 py-0.5 font-semibold text-brand-600"
-                      >
-                        <Paperclip className="h-3 w-3" />
-                        Bill
-                        <ExternalLink className="h-2.5 w-2.5" />
-                      </a>
-                    ) : tx.attachment_local_only ? (
-                      <span
-                        className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
-                        title={t('syncBadgeLocal')}
-                      >
-                        <Paperclip className="h-2.5 w-2.5" />
-                        {t('syncBadgeLocal')}
-                      </span>
-                    ) : null}
                     <button
                       type="button"
                       onClick={() => openEditTxModal(tx)}
@@ -603,40 +534,6 @@ export default function PartyLedgerDetail({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="min-w-0">
-                <label className="block text-xs font-semibold text-slate-600" htmlFor="tx-mode">
-                  {t('paymentModeLabel')}
-                </label>
-                <select
-                  id="tx-mode"
-                  value={paymentMode}
-                  onChange={(e) => setPaymentMode(e.target.value)}
-                  className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500 sm:text-sm"
-                >
-                  <option value="Cash">Cash</option>
-                  <option value="UPI">UPI</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="Cheque">Cheque</option>
-                  <option value="Card">Card</option>
-                  <option value="Opening">Opening</option>
-                </select>
-              </div>
-              <div className="min-w-0">
-                <label className="block text-xs font-semibold text-slate-600" htmlFor="tx-bill">
-                  {t('billRefLabel')}
-                </label>
-                <input
-                  id="tx-bill"
-                  type="text"
-                  value={billNumber}
-                  onChange={(e) => setBillNumber(e.target.value)}
-                  placeholder="Optional"
-                  className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:text-sm"
-                />
-              </div>
-            </div>
-
             <div>
               <label
                 className="flex items-center gap-1 text-xs font-semibold text-slate-600"
@@ -667,26 +564,9 @@ export default function PartyLedgerDetail({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-600">
-                {t('attachReceiptLabel')}
-              </label>
-              <label className="mt-1 flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 active:bg-slate-100">
-                <Upload className="h-4 w-4 shrink-0 text-brand-600" />
-                <span className="truncate">{file ? file.name : t('chooseFile')}</span>
-                <input
-                  type="file"
-                  accept="image/*,.pdf"
-                  className="sr-only"
-                  onChange={(e) => setFile(e.target.files?.[0] || null)}
-                />
-              </label>
-            </div>
-
             <button
               type="submit"
-              disabled={uploading}
-              className={`min-h-[52px] w-full rounded-xl py-3 text-sm font-bold text-white shadow-sm transition disabled:opacity-60 ${
+              className={`min-h-[52px] w-full rounded-xl py-3 text-sm font-bold text-white shadow-sm transition ${
                 entryModal === 'gave'
                   ? 'bg-rose-600 active:bg-rose-700 sm:hover:bg-rose-700'
                   : entryModal === 'received'
@@ -694,7 +574,7 @@ export default function PartyLedgerDetail({
                   : 'bg-emerald-600 active:bg-emerald-700 sm:hover:bg-emerald-700'
               }`}
             >
-              {uploading ? t('savingEntry') : editingTx ? t('saveChanges') : t('saveEntry')}
+              {editingTx ? t('saveChanges') : t('saveEntry')}
             </button>
           </form>
         </BottomSheet>

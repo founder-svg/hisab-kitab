@@ -54,7 +54,6 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
           <tr>
             <td>Opening</td>
             <td>${p.opening_type === 'got' ? 'You Will Get' : 'You Will Give'}</td>
-            <td>—</td>
             <td>Opening Balance</td>
             <td class="num ${p.opening_type === 'got' ? 'get' : 'give'}">${formatINR(p.opening_balance)}</td>
             <td class="num">${running < 0 ? '-' : ''}${formatINR(running)}</td>
@@ -75,15 +74,11 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
             : 'You Will Get';
         const typeClass =
           tx.tx_type === 'gave' ? 'give' : tx.tx_type === 'received' ? 'got' : 'get';
-        const notes = [tx.bill_number ? `#${tx.bill_number}` : '', tx.notes || '']
-          .filter(Boolean)
-          .join(' • ');
         txRows.push(`
           <tr>
             <td>${escapeHtml(formatDateTime(tx.tx_date))}</td>
             <td class="${typeClass}">${typeLabel}</td>
-            <td>${escapeHtml(tx.payment_mode || 'Cash')}</td>
-            <td>${escapeHtml(notes || '—')}</td>
+            <td>${escapeHtml(tx.notes || '—')}</td>
             <td class="num ${typeClass}">${formatINR(amt)}</td>
             <td class="num">${running < 0 ? '-' : ''}${formatINR(running)}</td>
           </tr>`);
@@ -95,7 +90,7 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
             <h3>${escapeHtml(p.name)}</h3>
             <span class="party-meta">
               Give: ${formatINR(give)} &nbsp;|&nbsp; Get: ${formatINR(get)} &nbsp;|&nbsp;
-              Got: ${formatINR(received)} &nbsp;|&nbsp;
+              You Got: ${formatINR(roundMoney(give - get))} &nbsp;|&nbsp;
               <strong>Net: ${running < 0 ? '-' : ''}${formatINR(running)}</strong>
             </span>
           </div>
@@ -104,14 +99,13 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
               <tr>
                 <th>Date</th>
                 <th>Type</th>
-                <th>Mode</th>
-                <th>Details</th>
+                <th>Notes</th>
                 <th class="num">Amount</th>
                 <th class="num">Net Balance</th>
               </tr>
             </thead>
             <tbody>
-              ${txRows.length ? txRows.join('') : '<tr><td colspan="6" class="empty">No entries yet.</td></tr>'}
+              ${txRows.length ? txRows.join('') : '<tr><td colspan="5" class="empty">No entries yet.</td></tr>'}
             </tbody>
           </table>
         </section>`;
