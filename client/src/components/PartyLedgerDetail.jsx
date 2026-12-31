@@ -117,10 +117,14 @@ export default function PartyLedgerDetail({
     const num = roundMoney(amount);
     if (!num || num <= 0) return;
 
+    const nextTxDate = txDate
+      ? parseLocalDateTime(txDate).toISOString()
+      : editingTx?.tx_date || new Date().toISOString();
+
     const payload = {
       tx_type: entryModal,
       amount: num,
-      tx_date: parseLocalDateTime(txDate).toISOString(),
+      tx_date: nextTxDate,
       notes,
     };
 
@@ -443,7 +447,7 @@ export default function PartyLedgerDetail({
             className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl bg-sky-600 px-1.5 py-2 text-[11px] font-bold leading-tight text-white shadow-sm active:scale-[0.98]"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span className="max-w-full truncate">{t('youReceivedBtn')}</span>
+            <span className="max-w-full truncate">You Got ₹</span>
           </button>
         </div>
       </div>

@@ -18,8 +18,6 @@ const EMPTY_FORM = {
   initial_gave: '',
   initial_got: '',
   initial_received: '',
-  gstin: '',
-  notes: '',
 };
 
 export default function PartiesModule({
@@ -218,13 +216,16 @@ export default function PartiesModule({
                         <p className="truncate text-sm font-semibold text-slate-900">
                           {party.name}
                         </p>
-                        <div className="mt-0.5 text-[11px] tabular-nums text-slate-400 sm:text-xs">
-                          Give: {formatINR(party.totalGave)} • Get: {formatINR(party.totalGot)} •
-                          You Got: {(party.youGot || 0) < 0 ? '-' : ''}
-                          {formatINR(party.youGot || 0)}
-                          {(party.totalReceived || 0) > 0
-                            ? ` • Paid: ${formatINR(party.totalReceived)}`
-                            : ''}
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-slate-400 sm:text-xs">
+                          <span>Give: {formatINR(party.totalGave)}</span>
+                          <span>Get: {formatINR(party.totalGot)}</span>
+                          <span className={(party.youGot || 0) < 0 ? 'text-rose-500' : 'text-sky-600'}>
+                            You Got: {(party.youGot || 0) < 0 ? '-' : ''}
+                            {formatINR(party.youGot || 0)}
+                          </span>
+                          {(party.totalReceived || 0) > 0 && (
+                            <span>Paid: {formatINR(party.totalReceived)}</span>
+                          )}
                         </div>
                       </div>
                     </div>

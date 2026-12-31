@@ -84,13 +84,15 @@ function buildPdfReportHtml({ user, business, summary, ledgerService }) {
           </tr>`);
       });
 
+      const youGotVal = roundMoney(give - get);
+      const youGotLabel = `${youGotVal < 0 ? '-' : ''}${formatINR(youGotVal)}`;
       return `
         <section class="party-block">
           <div class="party-header">
             <h3>${escapeHtml(p.name)}</h3>
             <span class="party-meta">
               Give: ${formatINR(give)} &nbsp;|&nbsp; Get: ${formatINR(get)} &nbsp;|&nbsp;
-              You Got: ${formatINR(roundMoney(give - get))} &nbsp;|&nbsp;
+              You Got: ${youGotLabel}${received > 0 ? ` &nbsp;|&nbsp; Paid: ${formatINR(received)}` : ''} &nbsp;|&nbsp;
               <strong>Net: ${running < 0 ? '-' : ''}${formatINR(running)}</strong>
             </span>
           </div>

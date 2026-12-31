@@ -153,25 +153,28 @@ function scheduleSync(delay = PUSH_DEBOUNCE_MS) {
 
 async function syncAuthRegistry() {
   const settings = getCloudSettings();
-  const pull = await githubDbService.pullDatabase(settings);
-  if (pull.error && !pull.notFound) return { ok: false, error: pull.error };
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const pull = await githubDbService.pullDatabase(settings);
+    if (pull.error && !pull.notFound) return { ok: false, error: pull.error };
 
-  const remoteUsers = pull.notFound ? [] : pull.data?.auth?.users || [];
-  const localUsers = authService.exportAuthForCloud().users || [];
-  const merged = mergeDatabases({ auth: { users: localUsers } }, { auth: { users: remoteUsers } });
+    const remoteUsers = pull.notFound ? [] : pull.data?.auth?.users || [];
+    const localUsers = authService.exportAuthForCloud().users || [];
+    const merged = mergeDatabases({ auth: { users: localUsers } }, { auth: { users: remoteUsers } });
 
-  if (merged.localChanged) {
-    authService.replaceUsers(merged.data.auth.users);
-  }
-  if (merged.remoteChanged || pull.notFound) {
+    if (merged.localChanged) {
+      authService.replaceUsers(merged.data.auth.users);
+    }
+    if (!merged.remoteChanged && !pull.notFound) {
+      return { ok: true, error: '' };
+    }
     const basePayload = pull.notFound || !pull.data ? {} : { ...pull.data };
-    // Never store account-scoped ledger data inside the shared auth registry
-    // when pushing a new registry.
     const push = await githubDbService.pushDatabase(
       { ...basePayload, version: 3, auth: { users: merged.data.auth.users } },
       { sha: pull.sha, githubDbPath: settings.githubDbPath, message: 'chore(auth): sync accounts' }
     );
-    if (!push.ok && !push.conflict) return { ok: false, error: push.error };
+    if (push.ok) return { ok: true, error: '' };
+    if (push.conflict && attempt < 2) continue;
+    return { ok: false, error: push.error || 'Cloud sync failed.' };
   }
   return { ok: true, error: '' };
 }
@@ -187,10 +190,13 @@ async function performSync() {
   setState({ status: 'syncing', lastError: '' });
   const counterAtStart = changeCounter;
   const ownerKey = activeOwnerKey || ledgerService.getActiveOwner();
+  if (!ownerKey) {
+    // Never fall back to writing ledger records into the shared auth registry file.
+    setState({ status: 'idle', lastError: '' });
+    return { ok: false, skipped: true, error: '' };
+  }
   const baseSettings = getCloudSettings();
-  const targetDbPath = ownerKey
-    ? accountDbPath(baseSettings.githubDbPath, ownerKey)
-    : baseSettings.githubDbPath;
+  const targetDbPath = accountDbPath(baseSettings.githubDbPath, ownerKey);
   const pullSettings = { ...baseSettings, githubDbPath: targetDbPath };
   let lastError = '';
 
